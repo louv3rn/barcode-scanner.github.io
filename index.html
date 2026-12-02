@@ -21,8 +21,8 @@
   body { background: var(--paper); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 40px; }
-  nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--line); padding: 4px; border-radius: 12px; }
-  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 11px 4px; border-radius: 9px; }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--line); padding: 4px; border-radius: 12px; }
+  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .95rem; padding: 11px 2px; border-radius: 9px; }
   nav button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   h1 { font-size: 1.05rem; margin: 16px 0 4px; }
   p.hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
@@ -53,6 +53,15 @@
   .count { font-variant-numeric: tabular-nums; }
   details { margin-top: 22px; }
   summary { color: var(--muted); font-size: .9rem; }
+  body[data-mode="today"] { --accent: var(--stock); }
+  .sale { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .sale .top { display: flex; justify-content: space-between; gap: 8px; }
+  .sale .meta { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+  .sale .acts { display: flex; gap: 8px; margin-top: 8px; }
+  .mini { font: inherit; font-size: .88rem; font-weight: 600; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .mini.del { color: var(--bad); }
+  .sale .edit { display: grid; gap: 8px; }
+  .sale input { padding: 9px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -61,7 +70,8 @@
   <nav role="tablist" aria-label="Mode">
     <button role="tab" data-mode="stock" aria-selected="true">Stock</button>
     <button role="tab" data-mode="sold" aria-selected="false">Sold</button>
-    <button role="tab" data-mode="add" aria-selected="false">Add by hand</button>
+    <button role="tab" data-mode="today" aria-selected="false">Today</button>
+    <button role="tab" data-mode="add" aria-selected="false">Add</button>
   </nav>
 
   <h1 id="title">Add products to your list</h1>
@@ -76,6 +86,15 @@
       <input id="manualCode" inputmode="numeric" placeholder="Or type a barcode number" autocomplete="off">
       <button class="alt" id="manualGo" style="flex:0 0 auto">Go</button>
     </div>
+  </section>
+
+  <section id="todayPanel" hidden>
+    <div class="row">
+      <input type="date" id="dayPick" aria-label="Day">
+      <button class="alt" id="dayRefresh" style="flex:0 0 auto">Refresh</button>
+    </div>
+    <div class="panel" id="daySummary"></div>
+    <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="dayList"></div></div>
   </section>
 
   <div class="status" id="status" hidden></div>
@@ -106,7 +125,10 @@
   </form>
 
   <div class="panel" id="logPanel" hidden>
-    <strong>Sold this session: <span class="count" id="soldCount">0</span></strong>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <strong>Sold this session: <span class="count" id="soldCount">0</span></strong>
+      <button class="mini del" id="undoBtn" type="button" disabled>Undo last</button>
+    </div>
     <ul class="log" id="log"></ul>
   </div>
 
@@ -137,6 +159,7 @@
   const copy = {
     stock: ['Add products to your list', 'Scan a barcode, fill in the name and size, then save.'],
     sold:  ['Record sold items', 'Each scan logs one sale. Scan the same barcode again for more quantity.'],
+    today: ['Sales for the day', 'Fix a mistake: edit a sale, or delete it if it was scanned by accident.'],
     add:   ['Add a product by hand', 'Type the barcode, then fill in the name and sell price.']
   };
 
@@ -174,10 +197,12 @@
     mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
     $('title').textContent = copy[m][0]; $('hint').textContent = copy[m][1];
-    $('scanBox').hidden = (m === 'add');
+    $('scanBox').hidden = (m === 'add' || m === 'today');
     $('logPanel').hidden = (m !== 'sold');
+    $('todayPanel').hidden = (m !== 'today');
     hideForm(); say('');
     if (m === 'add') { stopCam(); showForm({}); }
+    else if (m === 'today') { stopCam(); if (!$('dayPick').value) $('dayPick').value = new Date().toLocaleDateString('en-CA'); loadDay(); }
     else if (scanner && running) resumeScan();
   }
 
@@ -229,7 +254,7 @@
         say('Recording ' + code + '…');
         const r = await api({ action: 'sell', barcode: code });
         if (r.found) {
-          logSale(r.product);
+          logSale(r.product, { row: r.row, barcode: code, time: r.time });
           say('Sold: ' + r.product.name + (r.product.sell_size ? ' (' + r.product.sell_size + ')' : '') + ' · ' + r.product.sell_price, 'ok');
           setTimeout(() => { busy = false; if (mode === 'sold') resumeScan(); }, 900);
           return;
@@ -246,7 +271,9 @@
     busy = false;
   }
 
-  function logSale(p) {
+  const sessionSales = [];
+  function logSale(p, meta) {
+    sessionSales.push(meta); $('undoBtn').disabled = false;
     soldCount++; $('soldCount').textContent = soldCount;
     const li = document.createElement('li');
     const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -270,7 +297,7 @@
       msg += d.name;
       if (mode === 'sold' && d.barcode) {
         const s = await api({ action: 'sell', barcode: d.barcode });
-        if (s.found) { logSale(s.product); msg += ' and recorded as sold'; }
+        if (s.found) { logSale(s.product, { row: s.row, barcode: d.barcode, time: s.time }); msg += ' and recorded as sold'; }
       }
       say(msg, 'ok'); hideForm();
       if (mode === 'add') showForm({});
@@ -282,6 +309,85 @@
     hideForm(); say(''); busy = false;
     if (mode === 'add') showForm({}); else resumeScan();
   });
+
+  /* ---------- Undo last scan ---------- */
+  $('undoBtn').addEventListener('click', async () => {
+    const m = sessionSales[sessionSales.length - 1]; if (!m) return;
+    $('undoBtn').disabled = true;
+    try {
+      await api({ action: 'delete', row: m.row, barcode: m.barcode, time: m.time });
+      sessionSales.pop(); soldCount--; $('soldCount').textContent = soldCount;
+      if ($('log').firstChild) $('log').firstChild.remove();
+      say('Last scan removed from your sales sheet.', 'ok');
+    } catch (e) { say(e.message + ' Use the Today tab to fix it.', 'err'); }
+    $('undoBtn').disabled = sessionSales.length === 0;
+  });
+
+  /* ---------- Day view: list, edit, delete ---------- */
+  function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
+  function money(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+
+  async function loadDay() {
+    $('dayList').textContent = 'Loading…'; $('daySummary').textContent = '';
+    try {
+      const r = await api({ action: 'list', date: $('dayPick').value });
+      renderDay(r.sales);
+    } catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
+  }
+
+  function renderDay(sales) {
+    const total = sales.reduce((t, s) => t + (Number(s.price) || 0), 0);
+    $('daySummary').textContent = sales.length + ' sold · total ' + money(total);
+    const box = $('dayList'); box.textContent = '';
+    if (!sales.length) { box.appendChild(el('p', 'No sales on this day.', 'hint')); return; }
+    sales.forEach(s => box.appendChild(saleItem(s)));
+  }
+
+  function saleItem(s) {
+    const li = el('div', undefined, 'sale');
+    const top = el('div', undefined, 'top');
+    top.append(el('strong', s.name + (s.size ? ' · ' + s.size : '')), el('span', money(s.price)));
+    const meta = el('div', s.time + ' · ' + s.barcode, 'meta');
+    const acts = el('div', undefined, 'acts');
+    const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
+    const db = el('button', 'Delete', 'mini del'); db.type = 'button';
+    eb.onclick = () => editItem(li, s);
+    db.onclick = async () => {
+      if (!confirm('Delete this sale?\n' + s.name + ' at ' + s.time)) return;
+      db.disabled = true;
+      try { await api({ action: 'delete', row: s.row, barcode: s.barcode, time: s.time }); say('Sale deleted.', 'ok'); loadDay(); }
+      catch (e) { say(e.message, 'err'); db.disabled = false; }
+    };
+    acts.append(eb, db);
+    li.append(top, meta, acts);
+    return li;
+  }
+
+  function editItem(li, s) {
+    li.textContent = '';
+    const f = el('div', undefined, 'edit');
+    const n = el('input'); n.value = s.name; n.setAttribute('aria-label', 'Name');
+    const z = el('input'); z.value = s.size; z.placeholder = 'Size'; z.setAttribute('aria-label', 'Size');
+    const pr = el('input'); pr.value = s.price; pr.inputMode = 'decimal'; pr.setAttribute('aria-label', 'Price');
+    const acts = el('div', undefined, 'acts');
+    const sv = el('button', 'Save', 'mini'); sv.type = 'button';
+    const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
+    cx.onclick = () => li.replaceWith(saleItem(s));
+    sv.onclick = async () => {
+      if (!n.value.trim() || !pr.value.trim()) { say('Name and price are required.', 'err'); return; }
+      sv.disabled = true;
+      try {
+        await api({ action: 'edit', row: s.row, barcode: s.barcode, time: s.time, name: n.value.trim(), size: z.value.trim(), price: pr.value.trim() });
+        say('Sale updated.', 'ok'); loadDay();
+      } catch (e) { say(e.message, 'err'); sv.disabled = false; }
+    };
+    acts.append(sv, cx);
+    f.append(n, z, pr, acts);
+    li.append(f);
+  }
+
+  $('dayRefresh').addEventListener('click', loadDay);
+  $('dayPick').addEventListener('change', loadDay);
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
