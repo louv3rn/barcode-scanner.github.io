@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan">
+<title>Shop Scanner</title>
+<style>
+  :root {
+    --ink: #17212b; --muted: #5d6b79; --paper: #f3f5f7; --card: #ffffff; --line: #d9dfe5;
+    --stock: #1b5fd1; --sold: #0c8a5f; --warn: #b45309; --bad: #c0262d;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #eef2f6; --muted: #98a6b4; --paper: #10161c; --card: #1a232c; --line: #2c3946;
+            --stock: #6aa2ff; --sold: #3fd29b; --warn: #f0a74a; --bad: #ff7b80; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 480px; margin: 0 auto; padding: 12px 14px 40px; }
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--line); padding: 4px; border-radius: 12px; }
+  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 11px 4px; border-radius: 9px; }
+  nav button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  h1 { font-size: 1.05rem; margin: 16px 0 4px; }
+  p.hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+  #reader { width: 100%; min-height: 220px; background: #0b0f13; border-radius: 14px; overflow: hidden; position: relative; }
+  #reader video { border-radius: 14px; }
+  .row { display: flex; gap: 8px; margin: 10px 0; }
+  button.main, button.alt { font: inherit; font-weight: 700; border-radius: 12px; padding: 14px; border: 0; flex: 1; }
+  button.main { background: var(--accent, var(--stock)); color: #fff; }
+  button.alt { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; }
+  body[data-mode="sold"] { --accent: var(--sold); }
+  body[data-mode="stock"] { --accent: var(--stock); }
+  body[data-mode="add"] { --accent: var(--warn); }
+  form, .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  label { display: block; font-weight: 600; font-size: .88rem; margin: 10px 0 4px; }
+  label small { color: var(--muted); font-weight: 400; }
+  input { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+          background: var(--paper); color: var(--ink); }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--accent, var(--stock)); outline-offset: 1px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .status { margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
+  .status.ok { border-color: var(--sold); color: var(--sold); }
+  .status.err { border-color: var(--bad); color: var(--bad); }
+  .status.info { border-color: var(--accent); }
+  .log { list-style: none; margin: 8px 0 0; padding: 0; font-size: .92rem; }
+  .log li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .log li span:last-child { color: var(--muted); white-space: nowrap; }
+  .count { font-variant-numeric: tabular-nums; }
+  details { margin-top: 22px; }
+  summary { color: var(--muted); font-size: .9rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body data-mode="stock">
+<main>
+  <nav role="tablist" aria-label="Mode">
+    <button role="tab" data-mode="stock" aria-selected="true">Stock</button>
+    <button role="tab" data-mode="sold" aria-selected="false">Sold</button>
+    <button role="tab" data-mode="add" aria-selected="false">Add by hand</button>
+  </nav>
+
+  <h1 id="title">Add products to your list</h1>
+  <p class="hint" id="hint">Scan a barcode, fill in the name and size, then save.</p>
+
+  <section id="scanBox">
+    <div id="reader"></div>
+    <div class="row">
+      <button class="main" id="camBtn">Start camera</button>
+    </div>
+    <div class="row">
+      <input id="manualCode" inputmode="numeric" placeholder="Or type a barcode number" autocomplete="off">
+      <button class="alt" id="manualGo" style="flex:0 0 auto">Go</button>
+    </div>
+  </section>
+
+  <div class="status" id="status" hidden></div>
+
+  <form id="form" hidden autocomplete="off">
+    <label for="f_barcode">Barcode <small id="bcNote"></small></label>
+    <input id="f_barcode" inputmode="numeric">
+    <label for="f_name">Name <small>(required)</small></label>
+    <input id="f_name" required>
+    <label for="f_size">Size <small>(required)</small></label>
+    <input id="f_size" required>
+    <div class="grid2">
+      <div><label for="f_price">Price</label><input id="f_price" inputmode="decimal"></div>
+      <div><label for="f_brand">Brand</label><input id="f_brand"></div>
+    </div>
+    <label for="f_source">Source</label>
+    <input id="f_source">
+    <div class="row">
+      <button type="button" class="alt" id="cancelBtn">Cancel</button>
+      <button type="submit" class="main" id="saveBtn">Save</button>
+    </div>
+  </form>
+
+  <div class="panel" id="logPanel" hidden>
+    <strong>Sold this session: <span class="count" id="soldCount">0</span></strong>
+    <ul class="log" id="log"></ul>
+  </div>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <div class="panel">
+      <label for="apiUrl">Apps Script web app URL</label>
+      <input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec">
+      <label for="token">Secret word</label>
+      <input id="token" placeholder="same as TOKEN in Code.gs">
+      <div class="row"><button class="alt" id="saveSettings">Save and test</button></div>
+    </div>
+  </details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  let mode = 'stock', scanner = null, running = false, busy = false;
+  let lastCode = '', lastAt = 0, soldCount = 0, pending = null;
+
+  const copy = {
+    stock: ['Add products to your list', 'Scan a barcode, fill in the name and size, then save.'],
+    sold:  ['Record sold items', 'Each scan logs one sale. Scan the same barcode again for more quantity.'],
+    add:   ['Add a product by hand', 'No barcode needed. Name and size are required.']
+  };
+
+  /* ---------- API ---------- */
+  async function api(params) {
+    const url = store.get('apiUrl'), token = store.get('token');
+    if (!url) { $('settings').open = true; throw new Error('Set your web app URL in Settings first.'); }
+    const q = new URLSearchParams(Object.assign({ token }, params));
+    const res = await fetch(url + '?' + q.toString());
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+
+  /* ---------- UI helpers ---------- */
+  function say(text, kind) {
+    const s = $('status');
+    s.textContent = text; s.className = 'status ' + (kind || 'info'); s.hidden = !text;
+  }
+  function beep() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator();
+      o.frequency.value = 880; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.09);
+    } catch (e) {}
+  }
+  function showForm(data, note) {
+    $('form').hidden = false;
+    $('f_barcode').value = data.barcode || '';
+    $('f_name').value = data.name || '';
+    $('f_size').value = data.size || '';
+    $('f_price').value = data.price || '';
+    $('f_brand').value = data.brand || '';
+    $('f_source').value = data.source || '';
+    $('bcNote').textContent = note || '';
+    $('f_name').focus({ preventScroll: false });
+  }
+  function hideForm() { $('form').hidden = true; pending = null; }
+
+  function setMode(m) {
+    mode = m; document.body.dataset.mode = m;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+    $('title').textContent = copy[m][0]; $('hint').textContent = copy[m][1];
+    $('scanBox').hidden = (m === 'add');
+    $('logPanel').hidden = (m !== 'sold');
+    hideForm(); say('');
+    if (m === 'add') { stopCam(); showForm({}, '(optional)'); }
+    else if (scanner && running) resumeScan();
+  }
+
+  /* ---------- Camera ---------- */
+  function startCam() {
+    if (running) return;
+    if (!window.Html5Qrcode) { say('Scanner library did not load. Check your internet.', 'err'); return; }
+    const F = Html5QrcodeSupportedFormats;
+    scanner = scanner || new Html5Qrcode('reader', {
+      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE],
+      useBarCodeDetectorIfSupported: true, verbose: false
+    });
+    scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.5) }) },
+      onScan, () => {}
+    ).then(() => { running = true; $('camBtn').textContent = 'Stop camera'; })
+     .catch(err => say('Camera blocked. In iPhone Settings > Safari > Camera, choose Allow. (' + err + ')', 'err'));
+  }
+  function stopCam() {
+    if (scanner && running) scanner.stop().then(() => { running = false; $('camBtn').textContent = 'Start camera'; }).catch(() => {});
+  }
+  function pauseScan() { try { scanner.pause(true); } catch (e) {} }
+  function resumeScan() { try { scanner.resume(); } catch (e) {} }
+
+  function onScan(code) {
+    const now = Date.now();
+    if (busy || (code === lastCode && now - lastAt < 1800)) return;
+    lastCode = code; lastAt = now;
+    handleCode(code);
+  }
+
+  /* ---------- Core flow ---------- */
+  async function handleCode(code) {
+    code = String(code).trim(); if (!code) return;
+    busy = true; pauseScan(); beep();
+    try {
+      if (mode === 'stock') {
+        say('Checking ' + code + '…');
+        const r = await api({ action: 'lookup', barcode: code });
+        if (r.product) {
+          say('Already in your list. You can update it below.', 'info');
+          showForm(r.product, '(already saved)');
+        } else {
+          say('New barcode ' + code, 'info');
+          showForm({ barcode: code }, '(scanned)');
+        }
+      } else if (mode === 'sold') {
+        say('Recording ' + code + '…');
+        const r = await api({ action: 'sell', barcode: code });
+        if (r.found) {
+          logSale(r.product);
+          say('Sold: ' + r.product.name + ' (' + r.product.size + ')', 'ok');
+          setTimeout(() => { busy = false; if (mode === 'sold') resumeScan(); }, 900);
+          return;
+        }
+        pending = code;
+        say('Not in your list yet. Add it and the sale will be recorded.', 'err');
+        showForm({ barcode: code }, '(scanned)');
+      }
+    } catch (e) {
+      say(e.message, 'err');
+      setTimeout(() => { busy = false; resumeScan(); }, 1500);
+      return;
+    }
+    busy = false;
+  }
+
+  function logSale(p) {
+    soldCount++; $('soldCount').textContent = soldCount;
+    const li = document.createElement('li');
+    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const a = document.createElement('span'); a.textContent = p.name + ' · ' + p.size;
+    const b = document.createElement('span'); b.textContent = t;
+    li.append(a, b); $('log').prepend(li);
+    while ($('log').children.length > 8) $('log').lastChild.remove();
+  }
+
+  /* ---------- Form ---------- */
+  $('form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const d = {
+      action: 'save', barcode: $('f_barcode').value.trim(), name: $('f_name').value.trim(), size: $('f_size').value.trim(),
+      price: $('f_price').value.trim(), brand: $('f_brand').value.trim(), source: $('f_source').value.trim()
+    };
+    if (!d.name || !d.size) { say('Name and size are required.', 'err'); return; }
+    $('saveBtn').disabled = true;
+    try {
+      const r = await api(d);
+      let msg = r.updated ? 'Updated: ' : 'Saved: ';
+      msg += d.name + ' (' + d.size + ')';
+      if (mode === 'sold' && d.barcode) {
+        const s = await api({ action: 'sell', barcode: d.barcode });
+        if (s.found) { logSale(s.product); msg += ' and recorded as sold'; }
+      }
+      say(msg, 'ok'); hideForm();
+      if (mode === 'add') showForm({}, '(optional)');
+      busy = false; if (mode !== 'add') setTimeout(resumeScan, 400);
+    } catch (e) { say(e.message, 'err'); }
+    $('saveBtn').disabled = false;
+  });
+  $('cancelBtn').addEventListener('click', () => {
+    hideForm(); say(''); busy = false;
+    if (mode === 'add') showForm({}, '(optional)'); else resumeScan();
+  });
+
+  /* ---------- Wiring ---------- */
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('camBtn').addEventListener('click', () => running ? stopCam() : startCam());
+  $('manualGo').addEventListener('click', () => { const v = $('manualCode').value; $('manualCode').value = ''; handleCode(v); });
+  $('manualCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('manualGo').click(); });
+
+  $('apiUrl').value = store.get('apiUrl'); $('token').value = store.get('token');
+  $('saveSettings').addEventListener('click', async () => {
+    store.set('apiUrl', $('apiUrl').value.trim()); store.set('token', $('token').value.trim());
+    try { await api({ action: 'ping' }); say('Connected to your Google Sheet.', 'ok'); $('settings').open = false; }
+    catch (e) { say('Could not connect: ' + e.message, 'err'); }
+  });
+  if (!store.get('apiUrl')) $('settings').open = true;
+})();
+</script>
+</body>
+</html>
