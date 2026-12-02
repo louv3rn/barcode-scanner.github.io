@@ -19,10 +19,12 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; }
   body { background: var(--paper); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); --accent: var(--stock); }
+  body[data-mode="sold"] { --accent: var(--sold); }
+  body[data-mode="wanted"] { --accent: var(--warn); }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 40px; }
-  nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--line); padding: 4px; border-radius: 12px; }
-  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .95rem; padding: 11px 2px; border-radius: 9px; }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
+  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .82rem; padding: 11px 0; border-radius: 9px; }
   nav button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   h1 { font-size: 1.05rem; margin: 16px 0 4px; }
   p.hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
@@ -30,20 +32,17 @@
   #reader video { border-radius: 14px; }
   .row { display: flex; gap: 8px; margin: 10px 0; }
   button.main, button.alt { font: inherit; font-weight: 700; border-radius: 12px; padding: 14px; border: 0; flex: 1; }
-  button.main { background: var(--accent, var(--stock)); color: #fff; }
+  button.main { background: var(--accent); color: #fff; }
   button.alt { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
   button:disabled { opacity: .5; }
-  body[data-mode="sold"] { --accent: var(--sold); }
-  body[data-mode="stock"] { --accent: var(--stock); }
-  body[data-mode="add"] { --accent: var(--warn); }
   form, .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 12px; }
   label { display: block; font-weight: 600; font-size: .88rem; margin: 10px 0 4px; }
   label small { color: var(--muted); font-weight: 400; }
   input { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
           background: var(--paper); color: var(--ink); }
-  input:focus-visible, button:focus-visible { outline: 3px solid var(--accent, var(--stock)); outline-offset: 1px; }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .status { margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
+  .status { margin: 10px 0; padding: 12px 14px; border-radius: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
   .status.ok { border-color: var(--sold); color: var(--sold); }
   .status.err { border-color: var(--bad); color: var(--bad); }
   .status.info { border-color: var(--accent); }
@@ -51,17 +50,18 @@
   .log li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .log li span:last-child { color: var(--muted); white-space: nowrap; }
   .count { font-variant-numeric: tabular-nums; }
-  details { margin-top: 22px; }
-  summary { color: var(--muted); font-size: .9rem; }
-  body[data-mode="today"] { --accent: var(--stock); }
-  .sale { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .sale .top { display: flex; justify-content: space-between; gap: 8px; }
-  .sale .meta { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
-  .sale .acts { display: flex; gap: 8px; margin-top: 8px; }
+  .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .top { display: flex; justify-content: space-between; gap: 8px; }
+  .item .meta { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+  .item strong { user-select: text; -webkit-user-select: text; }
+  .item .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .item .edit { display: grid; gap: 8px; }
+  .item input { padding: 9px; }
   .mini { font: inherit; font-size: .88rem; font-weight: 600; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .mini.del { color: var(--bad); }
-  .sale .edit { display: grid; gap: 8px; }
-  .sale input { padding: 9px; }
+  details { margin-top: 22px; }
+  summary { color: var(--muted); font-size: .9rem; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -71,12 +71,15 @@
     <button role="tab" data-mode="stock" aria-selected="true">Stock</button>
     <button role="tab" data-mode="sold" aria-selected="false">Sold</button>
     <button role="tab" data-mode="today" aria-selected="false">Today</button>
-    <button role="tab" data-mode="add" aria-selected="false">Add</button>
+    <button role="tab" data-mode="find" aria-selected="false">Find</button>
+    <button role="tab" data-mode="wanted" aria-selected="false">Wanted</button>
   </nav>
 
-  <h1 id="title">Add products to your list</h1>
-  <p class="hint" id="hint">Scan a barcode, fill in the name and sell price, then save.</p>
+  <h1 id="title"></h1>
+  <p class="hint" id="hint"></p>
+  <div class="status" id="status" hidden></div>
 
+  <!-- Stock + Sold: scanner -->
   <section id="scanBox">
     <div id="reader"></div>
     <div class="row">
@@ -87,17 +90,6 @@
       <button class="alt" id="manualGo" style="flex:0 0 auto">Go</button>
     </div>
   </section>
-
-  <section id="todayPanel" hidden>
-    <div class="row">
-      <input type="date" id="dayPick" aria-label="Day">
-      <button class="alt" id="dayRefresh" style="flex:0 0 auto">Refresh</button>
-    </div>
-    <div class="panel" id="daySummary"></div>
-    <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="dayList"></div></div>
-  </section>
-
-  <div class="status" id="status" hidden></div>
 
   <form id="form" hidden autocomplete="off">
     <label for="f_barcode">Barcode <small>(required)</small></label>
@@ -132,6 +124,41 @@
     <ul class="log" id="log"></ul>
   </div>
 
+  <!-- Today -->
+  <section id="todayPanel" hidden>
+    <div class="row">
+      <input type="date" id="dayPick" aria-label="Day">
+      <button class="alt" id="dayRefresh" style="flex:0 0 auto">Refresh</button>
+    </div>
+    <div class="panel" id="daySummary"></div>
+    <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="dayList"></div></div>
+  </section>
+
+  <!-- Find product -->
+  <section id="findPanel" hidden>
+    <input type="search" id="q" placeholder="Name, barcode, brand, size, category, source" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+    <div class="hint" id="findInfo" style="margin-top:8px"></div>
+    <div class="panel" id="findBox" style="padding-top:4px;padding-bottom:4px" hidden><div id="results"></div></div>
+  </section>
+
+  <!-- Wanted items -->
+  <section id="wantedPanel" hidden>
+    <form id="wForm" autocomplete="off" style="margin-top:0">
+      <label for="w_name">Item / product name <small>(required)</small></label>
+      <input id="w_name" required>
+      <div class="grid2">
+        <div><label for="w_brand">Brand</label><input id="w_brand"></div>
+        <div><label for="w_size">Size</label><input id="w_size"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="w_category">Category</label><input id="w_category"></div>
+        <div><label for="w_source">Source</label><input id="w_source"></div>
+      </div>
+      <div class="row"><button type="submit" class="main" id="wSave">Add to wanted list</button></div>
+    </form>
+    <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="wList"></div></div>
+  </section>
+
   <details id="settings">
     <summary>Settings</summary>
     <div class="panel">
@@ -152,15 +179,21 @@
     get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
   };
+  function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
+  function money(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+  const dash = (...a) => a.filter(x => x !== '' && x !== undefined && x !== null).join(' · ');
 
   let mode = 'stock', scanner = null, running = false, busy = false;
-  let lastCode = '', lastAt = 0, soldCount = 0, pending = null;
+  let lastCode = '', lastSeen = 0, soldCount = 0, dayShown = '';
+  const sessionSales = [];
+  const GAP = 1500; // the same barcode must leave the camera for this long before it counts again
 
   const copy = {
-    stock: ['Add products to your list', 'Scan a barcode, fill in the name and size, then save.'],
-    sold:  ['Record sold items', 'Each scan logs one sale. Scan the same barcode again for more quantity.'],
-    today: ['Sales for the day', 'Fix a mistake: edit a sale, or delete it if it was scanned by accident.'],
-    add:   ['Add a product by hand', 'Type the barcode, then fill in the name and sell price.']
+    stock:  ['Add products to your list', 'Scan or type a barcode, fill in the name and sell price, then save.'],
+    sold:   ['Record sold items', 'Each scan logs one sale. Take the barcode away from the camera, then scan again for more quantity.'],
+    today:  ['Sales for the day', 'Edit a sale, or delete it if it was scanned by accident.'],
+    find:   ['Find product', 'Type any part of a name, barcode, brand, size, category or source.'],
+    wanted: ['Wanted items', 'Things to buy next time. Only the name is required.']
   };
 
   /* ---------- API ---------- */
@@ -179,31 +212,38 @@
     const s = $('status');
     s.textContent = text; s.className = 'status ' + (kind || 'info'); s.hidden = !text;
   }
+  let audio = null;
   function beep() {
     try {
-      const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator();
-      o.frequency.value = 880; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.09);
+      const C = window.AudioContext || window.webkitAudioContext;
+      audio = audio || new C();
+      const o = audio.createOscillator();
+      o.frequency.value = 880; o.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.09);
     } catch (e) {}
   }
-  function showForm(data, note) {
+  function showForm(data) {
     $('form').hidden = false;
     ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','brand','category','source']
       .forEach(k => { $('f_' + k).value = data[k] || ''; });
-    $('f_name').focus({ preventScroll: false });
+    $('f_name').focus();
   }
-  function hideForm() { $('form').hidden = true; pending = null; }
+  function hideForm() { $('form').hidden = true; }
 
   function setMode(m) {
     mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
     $('title').textContent = copy[m][0]; $('hint').textContent = copy[m][1];
-    $('scanBox').hidden = (m === 'add' || m === 'today');
+    const scanning = (m === 'stock' || m === 'sold');
+    $('scanBox').hidden = !scanning;
     $('logPanel').hidden = (m !== 'sold');
     $('todayPanel').hidden = (m !== 'today');
+    $('findPanel').hidden = (m !== 'find');
+    $('wantedPanel').hidden = (m !== 'wanted');
     hideForm(); say('');
-    if (m === 'add') { stopCam(); showForm({}); }
-    else if (m === 'today') { stopCam(); if (!$('dayPick').value) $('dayPick').value = new Date().toLocaleDateString('en-CA'); loadDay(); }
-    else if (scanner && running) resumeScan();
+    if (!scanning) stopCam(); else resumeScan();
+    if (m === 'today') { if (!$('dayPick').value) $('dayPick').value = new Date().toLocaleDateString('en-CA'); loadDay(); }
+    if (m === 'wanted') loadWanted();
+    if (m === 'find') $('q').focus();
   }
 
   /* ---------- Camera ---------- */
@@ -226,42 +266,45 @@
     if (scanner && running) scanner.stop().then(() => { running = false; $('camBtn').textContent = 'Start camera'; }).catch(() => {});
   }
   function pauseScan() { try { scanner.pause(true); } catch (e) {} }
-  function resumeScan() { try { scanner.resume(); } catch (e) {} }
+  function resumeScan() { lastSeen = Date.now(); try { scanner.resume(); } catch (e) {} }
 
+  // Called many times per second while a barcode is in view.
+  // Every sighting refreshes lastSeen, so a barcode held in front of the camera is counted once.
   function onScan(code) {
     const now = Date.now();
-    if (busy || (code === lastCode && now - lastAt < 1800)) return;
-    lastCode = code; lastAt = now;
+    const sameAsBefore = (code === lastCode);
+    const gap = now - lastSeen;
+    lastSeen = now;
+    if (busy) return;
+    if (sameAsBefore && gap < GAP) return;
+    lastCode = code;
     handleCode(code);
   }
 
   /* ---------- Core flow ---------- */
   async function handleCode(code) {
     code = String(code).trim(); if (!code) return;
-    busy = true; pauseScan(); beep();
+    busy = true; beep();
     try {
       if (mode === 'stock') {
+        pauseScan();
         say('Checking ' + code + '…');
         const r = await api({ action: 'lookup', barcode: code });
-        if (r.product) {
-          say('Already in your list. You can update it below.', 'info');
-          showForm(r.product, '(already saved)');
-        } else {
-          say('New barcode ' + code, 'info');
-          showForm({ barcode: code }, '(scanned)');
-        }
+        if (r.product) { say('Already in your list. You can update it below.', 'info'); showForm(r.product); }
+        else { say('New barcode ' + code, 'info'); showForm({ barcode: code }); }
       } else if (mode === 'sold') {
         say('Recording ' + code + '…');
         const r = await api({ action: 'sell', barcode: code });
         if (r.found) {
-          logSale(r.product, { row: r.row, barcode: code, time: r.time });
+          logSale(r.product, { row: r.row, barcode: code, time: r.time, date: r.date });
           say('Sold: ' + r.product.name + (r.product.sell_size ? ' (' + r.product.sell_size + ')' : '') + ' · ' + r.product.sell_price, 'ok');
-          setTimeout(() => { busy = false; if (mode === 'sold') resumeScan(); }, 900);
+          lastSeen = Date.now();
+          setTimeout(() => { lastSeen = Date.now(); busy = false; }, 900);
           return;
         }
-        pending = code;
+        pauseScan();
         say('Not in your list yet. Add it and the sale will be recorded.', 'err');
-        showForm({ barcode: code }, '(scanned)');
+        showForm({ barcode: code });
       }
     } catch (e) {
       say(e.message, 'err');
@@ -271,19 +314,17 @@
     busy = false;
   }
 
-  const sessionSales = [];
   function logSale(p, meta) {
     sessionSales.push(meta); $('undoBtn').disabled = false;
     soldCount++; $('soldCount').textContent = soldCount;
     const li = document.createElement('li');
     const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const a = document.createElement('span'); a.textContent = p.name + (p.sell_size ? ' · ' + p.sell_size : '') + ' · ' + p.sell_price;
-    const b = document.createElement('span'); b.textContent = t;
-    li.append(a, b); $('log').prepend(li);
+    li.append(el('span', dash(p.name, p.sell_size, p.sell_price)), el('span', t));
+    $('log').prepend(li);
     while ($('log').children.length > 8) $('log').lastChild.remove();
   }
 
-  /* ---------- Form ---------- */
+  /* ---------- Product form (Stock / unknown barcode while selling) ---------- */
   $('form').addEventListener('submit', async ev => {
     ev.preventDefault();
     const d = { action: 'save' };
@@ -293,29 +334,24 @@
     $('saveBtn').disabled = true;
     try {
       const r = await api(d);
-      let msg = r.updated ? 'Updated: ' : 'Saved: ';
-      msg += d.name;
-      if (mode === 'sold' && d.barcode) {
+      let msg = (r.updated ? 'Updated: ' : 'Saved: ') + d.name;
+      if (mode === 'sold') {
         const s = await api({ action: 'sell', barcode: d.barcode });
-        if (s.found) { logSale(s.product, { row: s.row, barcode: d.barcode, time: s.time }); msg += ' and recorded as sold'; }
+        if (s.found) { logSale(s.product, { row: s.row, barcode: d.barcode, time: s.time, date: s.date }); msg += ' and recorded as sold'; }
       }
       say(msg, 'ok'); hideForm();
-      if (mode === 'add') showForm({});
-      busy = false; if (mode !== 'add') setTimeout(resumeScan, 400);
+      busy = false; setTimeout(resumeScan, 400);
     } catch (e) { say(e.message, 'err'); }
     $('saveBtn').disabled = false;
   });
-  $('cancelBtn').addEventListener('click', () => {
-    hideForm(); say(''); busy = false;
-    if (mode === 'add') showForm({}); else resumeScan();
-  });
+  $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); busy = false; resumeScan(); });
 
   /* ---------- Undo last scan ---------- */
   $('undoBtn').addEventListener('click', async () => {
     const m = sessionSales[sessionSales.length - 1]; if (!m) return;
     $('undoBtn').disabled = true;
     try {
-      await api({ action: 'delete', row: m.row, barcode: m.barcode, time: m.time });
+      await api({ action: 'delete', row: m.row, barcode: m.barcode, time: m.time, date: m.date });
       sessionSales.pop(); soldCount--; $('soldCount').textContent = soldCount;
       if ($('log').firstChild) $('log').firstChild.remove();
       say('Last scan removed from your sales sheet.', 'ok');
@@ -323,18 +359,12 @@
     $('undoBtn').disabled = sessionSales.length === 0;
   });
 
-  /* ---------- Day view: list, edit, delete ---------- */
-  function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
-  function money(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
-
+  /* ---------- Today: list, edit, delete ---------- */
   async function loadDay() {
     $('dayList').textContent = 'Loading…'; $('daySummary').textContent = '';
-    try {
-      const r = await api({ action: 'list', date: $('dayPick').value });
-      renderDay(r.sales);
-    } catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
+    try { const r = await api({ action: 'list', date: $('dayPick').value }); dayShown = r.date; renderDay(r.sales); }
+    catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
   }
-
   function renderDay(sales) {
     const total = sales.reduce((t, s) => t + (Number(s.price) || 0), 0);
     $('daySummary').textContent = sales.length + ' sold · total ' + money(total);
@@ -342,28 +372,25 @@
     if (!sales.length) { box.appendChild(el('p', 'No sales on this day.', 'hint')); return; }
     sales.forEach(s => box.appendChild(saleItem(s)));
   }
-
   function saleItem(s) {
-    const li = el('div', undefined, 'sale');
+    const li = el('div', undefined, 'item');
     const top = el('div', undefined, 'top');
-    top.append(el('strong', s.name + (s.size ? ' · ' + s.size : '')), el('span', money(s.price)));
-    const meta = el('div', s.time + ' · ' + s.barcode, 'meta');
+    top.append(el('strong', dash(s.name, s.size)), el('span', money(s.price)));
     const acts = el('div', undefined, 'acts');
     const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
     const db = el('button', 'Delete', 'mini del'); db.type = 'button';
-    eb.onclick = () => editItem(li, s);
+    eb.onclick = () => editSaleItem(li, s);
     db.onclick = async () => {
       if (!confirm('Delete this sale?\n' + s.name + ' at ' + s.time)) return;
       db.disabled = true;
-      try { await api({ action: 'delete', row: s.row, barcode: s.barcode, time: s.time }); say('Sale deleted.', 'ok'); loadDay(); }
+      try { await api({ action: 'delete', row: s.row, barcode: s.barcode, time: s.time, date: dayShown }); say('Sale deleted.', 'ok'); loadDay(); }
       catch (e) { say(e.message, 'err'); db.disabled = false; }
     };
     acts.append(eb, db);
-    li.append(top, meta, acts);
+    li.append(top, el('div', s.time + ' · ' + s.barcode, 'meta'), acts);
     return li;
   }
-
-  function editItem(li, s) {
+  function editSaleItem(li, s) {
     li.textContent = '';
     const f = el('div', undefined, 'edit');
     const n = el('input'); n.value = s.name; n.setAttribute('aria-label', 'Name');
@@ -377,17 +404,100 @@
       if (!n.value.trim() || !pr.value.trim()) { say('Name and price are required.', 'err'); return; }
       sv.disabled = true;
       try {
-        await api({ action: 'edit', row: s.row, barcode: s.barcode, time: s.time, name: n.value.trim(), size: z.value.trim(), price: pr.value.trim() });
+        await api({ action: 'edit', row: s.row, barcode: s.barcode, time: s.time, date: dayShown, name: n.value.trim(), size: z.value.trim(), price: pr.value.trim() });
         say('Sale updated.', 'ok'); loadDay();
       } catch (e) { say(e.message, 'err'); sv.disabled = false; }
     };
-    acts.append(sv, cx);
-    f.append(n, z, pr, acts);
-    li.append(f);
+    acts.append(sv, cx); f.append(n, z, pr, acts); li.append(f);
   }
-
   $('dayRefresh').addEventListener('click', loadDay);
   $('dayPick').addEventListener('change', loadDay);
+
+  /* ---------- Find product ---------- */
+  let findTimer = null, findSeq = 0;
+  function copyText(text, btn) {
+    const done = () => { const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = old; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done)); }
+    else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.focus(); t.select();
+    try { document.execCommand('copy'); done(); } catch (e) { say('Could not copy. Press and hold the text to copy it.', 'err'); }
+    t.remove();
+  }
+  async function runFind() {
+    const q = $('q').value.trim();
+    if (!q) { $('results').textContent = ''; $('findBox').hidden = true; $('findInfo').textContent = ''; return; }
+    const seq = ++findSeq;
+    $('findInfo').textContent = 'Searching…';
+    try {
+      const r = await api({ action: 'search', q });
+      if (seq !== findSeq) return;
+      renderFind(r);
+    } catch (e) { if (seq === findSeq) { $('findInfo').textContent = ''; say(e.message, 'err'); } }
+  }
+  function renderFind(r) {
+    const box = $('results'); box.textContent = '';
+    $('findBox').hidden = r.results.length === 0;
+    $('findInfo').textContent = r.results.length === 0 ? 'No matches.'
+      : (r.partial ? 'No full match. Showing close results (' + r.results.length + ').' : r.results.length + ' found');
+    r.results.forEach(p => {
+      const it = el('div', undefined, 'item');
+      const top = el('div', undefined, 'top');
+      top.append(el('strong', p.name), el('span', money(p.sell_price)));
+      const acts = el('div', undefined, 'acts');
+      const cn = el('button', 'Copy name', 'mini'); cn.type = 'button'; cn.onclick = () => copyText(String(p.name), cn);
+      const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button'; cb.onclick = () => copyText(String(p.barcode), cb);
+      acts.append(cn, cb);
+      it.append(top,
+        el('div', 'Barcode ' + p.barcode, 'meta'),
+        el('div', dash(p.sell_size && 'Sell size ' + p.sell_size, p.purchase_price !== '' && 'Bought ' + dash(p.purchase_size, money(p.purchase_price))), 'meta'),
+        el('div', dash(p.brand, p.category, p.source), 'meta'),
+        acts);
+      box.appendChild(it);
+    });
+  }
+  $('q').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(runFind, 350); });
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(findTimer); runFind(); $('q').blur(); } });
+
+  /* ---------- Wanted items ---------- */
+  $('wForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const d = { action: 'wantedAdd' };
+    ['name','brand','size','category','source'].forEach(k => { d[k] = $('w_' + k).value.trim(); });
+    if (!d.name) { say('Item name is required.', 'err'); return; }
+    $('wSave').disabled = true;
+    try {
+      await api(d);
+      say('Added: ' + d.name, 'ok');
+      ['name','brand','size','category','source'].forEach(k => { $('w_' + k).value = ''; });
+      loadWanted();
+    } catch (e) { say(e.message, 'err'); }
+    $('wSave').disabled = false;
+  });
+  async function loadWanted() {
+    $('wList').textContent = 'Loading…';
+    try {
+      const r = await api({ action: 'wantedList' });
+      const box = $('wList'); box.textContent = '';
+      if (!r.items.length) { box.appendChild(el('p', 'Nothing on the list yet.', 'hint')); return; }
+      r.items.forEach(w => {
+        const it = el('div', undefined, 'item');
+        const acts = el('div', undefined, 'acts');
+        const rm = el('button', 'Remove', 'mini del'); rm.type = 'button';
+        rm.onclick = async () => {
+          if (!confirm('Remove "' + w.name + '" from the wanted list?')) return;
+          rm.disabled = true;
+          try { await api({ action: 'wantedDelete', row: w.row, name: w.name }); loadWanted(); }
+          catch (e) { say(e.message, 'err'); rm.disabled = false; }
+        };
+        acts.append(rm);
+        it.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'), acts);
+        box.appendChild(it);
+      });
+    } catch (e) { $('wList').textContent = ''; say(e.message, 'err'); }
+  }
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -402,6 +512,7 @@
     catch (e) { say('Could not connect: ' + e.message, 'err'); }
   });
   if (!store.get('apiUrl')) $('settings').open = true;
+  setMode('stock');
 })();
 </script>
 </body>
