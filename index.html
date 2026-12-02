@@ -65,7 +65,7 @@
   </nav>
 
   <h1 id="title">Add products to your list</h1>
-  <p class="hint" id="hint">Scan a barcode, fill in the name and size, then save.</p>
+  <p class="hint" id="hint">Scan a barcode, fill in the name and sell price, then save.</p>
 
   <section id="scanBox">
     <div id="reader"></div>
@@ -81,15 +81,21 @@
   <div class="status" id="status" hidden></div>
 
   <form id="form" hidden autocomplete="off">
-    <label for="f_barcode">Barcode <small id="bcNote"></small></label>
-    <input id="f_barcode" inputmode="numeric">
+    <label for="f_barcode">Barcode <small>(required)</small></label>
+    <input id="f_barcode" inputmode="numeric" required>
     <label for="f_name">Name <small>(required)</small></label>
     <input id="f_name" required>
-    <label for="f_size">Size <small>(required)</small></label>
-    <input id="f_size" required>
     <div class="grid2">
-      <div><label for="f_price">Price</label><input id="f_price" inputmode="decimal"></div>
+      <div><label for="f_sell_price">Sell price <small>(required)</small></label><input id="f_sell_price" inputmode="decimal" required></div>
+      <div><label for="f_sell_size">Sell size</label><input id="f_sell_size"></div>
+    </div>
+    <div class="grid2">
+      <div><label for="f_purchase_price">Purchase price</label><input id="f_purchase_price" inputmode="decimal"></div>
+      <div><label for="f_purchase_size">Purchase size</label><input id="f_purchase_size"></div>
+    </div>
+    <div class="grid2">
       <div><label for="f_brand">Brand</label><input id="f_brand"></div>
+      <div><label for="f_category">Category</label><input id="f_category"></div>
     </div>
     <label for="f_source">Source</label>
     <input id="f_source">
@@ -131,7 +137,7 @@
   const copy = {
     stock: ['Add products to your list', 'Scan a barcode, fill in the name and size, then save.'],
     sold:  ['Record sold items', 'Each scan logs one sale. Scan the same barcode again for more quantity.'],
-    add:   ['Add a product by hand', 'No barcode needed. Name and size are required.']
+    add:   ['Add a product by hand', 'Type the barcode, then fill in the name and sell price.']
   };
 
   /* ---------- API ---------- */
@@ -158,13 +164,8 @@
   }
   function showForm(data, note) {
     $('form').hidden = false;
-    $('f_barcode').value = data.barcode || '';
-    $('f_name').value = data.name || '';
-    $('f_size').value = data.size || '';
-    $('f_price').value = data.price || '';
-    $('f_brand').value = data.brand || '';
-    $('f_source').value = data.source || '';
-    $('bcNote').textContent = note || '';
+    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','brand','category','source']
+      .forEach(k => { $('f_' + k).value = data[k] || ''; });
     $('f_name').focus({ preventScroll: false });
   }
   function hideForm() { $('form').hidden = true; pending = null; }
@@ -176,7 +177,7 @@
     $('scanBox').hidden = (m === 'add');
     $('logPanel').hidden = (m !== 'sold');
     hideForm(); say('');
-    if (m === 'add') { stopCam(); showForm({}, '(optional)'); }
+    if (m === 'add') { stopCam(); showForm({}); }
     else if (scanner && running) resumeScan();
   }
 
@@ -229,7 +230,7 @@
         const r = await api({ action: 'sell', barcode: code });
         if (r.found) {
           logSale(r.product);
-          say('Sold: ' + r.product.name + ' (' + r.product.size + ')', 'ok');
+          say('Sold: ' + r.product.name + (r.product.sell_size ? ' (' + r.product.sell_size + ')' : '') + ' · ' + r.product.sell_price, 'ok');
           setTimeout(() => { busy = false; if (mode === 'sold') resumeScan(); }, 900);
           return;
         }
@@ -249,7 +250,7 @@
     soldCount++; $('soldCount').textContent = soldCount;
     const li = document.createElement('li');
     const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const a = document.createElement('span'); a.textContent = p.name + ' · ' + p.size;
+    const a = document.createElement('span'); a.textContent = p.name + (p.sell_size ? ' · ' + p.sell_size : '') + ' · ' + p.sell_price;
     const b = document.createElement('span'); b.textContent = t;
     li.append(a, b); $('log').prepend(li);
     while ($('log').children.length > 8) $('log').lastChild.remove();
@@ -258,29 +259,28 @@
   /* ---------- Form ---------- */
   $('form').addEventListener('submit', async ev => {
     ev.preventDefault();
-    const d = {
-      action: 'save', barcode: $('f_barcode').value.trim(), name: $('f_name').value.trim(), size: $('f_size').value.trim(),
-      price: $('f_price').value.trim(), brand: $('f_brand').value.trim(), source: $('f_source').value.trim()
-    };
-    if (!d.name || !d.size) { say('Name and size are required.', 'err'); return; }
+    const d = { action: 'save' };
+    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','brand','category','source']
+      .forEach(k => { d[k] = $('f_' + k).value.trim(); });
+    if (!d.barcode || !d.name || !d.sell_price) { say('Barcode, name and sell price are required.', 'err'); return; }
     $('saveBtn').disabled = true;
     try {
       const r = await api(d);
       let msg = r.updated ? 'Updated: ' : 'Saved: ';
-      msg += d.name + ' (' + d.size + ')';
+      msg += d.name;
       if (mode === 'sold' && d.barcode) {
         const s = await api({ action: 'sell', barcode: d.barcode });
         if (s.found) { logSale(s.product); msg += ' and recorded as sold'; }
       }
       say(msg, 'ok'); hideForm();
-      if (mode === 'add') showForm({}, '(optional)');
+      if (mode === 'add') showForm({});
       busy = false; if (mode !== 'add') setTimeout(resumeScan, 400);
     } catch (e) { say(e.message, 'err'); }
     $('saveBtn').disabled = false;
   });
   $('cancelBtn').addEventListener('click', () => {
     hideForm(); say(''); busy = false;
-    if (mode === 'add') showForm({}, '(optional)'); else resumeScan();
+    if (mode === 'add') showForm({}); else resumeScan();
   });
 
   /* ---------- Wiring ---------- */
