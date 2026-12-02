@@ -4,9 +4,15 @@ A simple phone-friendly web app that scans barcodes with your camera and saves t
 
 ## What it does
 
-- **Stock**: scan a barcode and save the product to a **Products** sheet (name, size, price, brand, source). Only name and size are required.
-- **Sold**: scan a barcode to log a sale with the product, size, date and time in a **Sales** sheet. Scan again for more quantity.
-- **Add by hand**: add a product without a barcode. If you scan an unknown barcode while selling, it opens the add form with the barcode filled in.
+**Stock**: scan or type a barcode and save the product to a Products sheet (barcode, name, sell size, sell price, purchase size, purchase price, brand, source, category). Barcode, name and sell price are required. If the barcode already exists you can update it.
+
+**Sold**: scan a barcode to log a sale (product name, size, sell price, date, time) in a Sales sheet. Move the barcode away and scan again for more quantity. Undo last removes a mistaken scan. If the barcode isn't in your list, the add form opens and the sale is recorded after saving.
+
+**Today**: see everything sold on a day with a total. Edit or delete a sale; deleting also removes it from the Sales sheet.
+
+**Find**: type any part of a name, barcode, brand, size, category or source to get close matches, with buttons to copy the name or barcode.
+
+**Wanted**: a shopping list of items for your next purchase, saved to a Wanted sheet. Only the name is required.
 
 ## Files
 
