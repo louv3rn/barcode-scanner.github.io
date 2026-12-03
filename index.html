@@ -105,6 +105,10 @@
       <div><label for="f_purchase_size">Purchase size</label><input id="f_purchase_size"></div>
     </div>
     <div class="grid2">
+      <div><label for="f_wholesale_price">Wholesale price</label><input id="f_wholesale_price" inputmode="decimal"></div>
+      <div><label for="f_wholesale_size">Wholesale size</label><input id="f_wholesale_size"></div>
+    </div>
+    <div class="grid2">
       <div><label for="f_brand">Brand</label><input id="f_brand"></div>
       <div><label for="f_category">Category</label><input id="f_category"></div>
     </div>
@@ -255,7 +259,7 @@
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   function showForm(data) {
     $('form').hidden = false;
-    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','brand','category','source']
+    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','wholesale_price','wholesale_size','brand','category','source']
       .forEach(k => { $('f_' + k).value = data[k] || ''; });
     $('f_name').focus();
   }
@@ -365,7 +369,7 @@
   $('form').addEventListener('submit', async ev => {
     ev.preventDefault();
     const d = { action: 'save' };
-    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','brand','category','source']
+    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','wholesale_price','wholesale_size','brand','category','source']
       .forEach(k => { d[k] = $('f_' + k).value.trim(); });
     if (!d.barcode || !d.name || !d.sell_price) { say('Barcode, name and sell price are required.', 'err'); return; }
     $('saveBtn').disabled = true;
@@ -489,7 +493,7 @@
       acts.append(cn, cb);
       it.append(top,
         el('div', 'Barcode ' + p.barcode, 'meta'),
-        el('div', dash(p.sell_size && 'Sell size ' + p.sell_size, p.purchase_price !== '' && 'Bought ' + dash(p.purchase_size, money(p.purchase_price))), 'meta'),
+        el('div', dash(p.sell_size && 'Sell size ' + p.sell_size, p.purchase_price !== '' && 'Bought ' + dash(p.purchase_size, money(p.purchase_price)), p.wholesale_price !== '' && 'Wholesale ' + dash(p.wholesale_size, money(p.wholesale_price))), 'meta'),
         el('div', dash(p.brand, p.category, p.source), 'meta'),
         acts);
       box.appendChild(it);
@@ -513,26 +517,52 @@
     } catch (e) { say(e.message, 'err'); }
     $('wSave').disabled = false;
   });
+  function wantedItem(w) {
+    const it = el('div', undefined, 'item');
+    const acts = el('div', undefined, 'acts');
+    const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
+    const rm = el('button', 'Remove', 'mini del'); rm.type = 'button';
+    eb.onclick = () => editWantedItem(it, w);
+    rm.onclick = async () => {
+      if (!confirm('Remove "' + w.name + '" from the wanted list?')) return;
+      rm.disabled = true;
+      try { await api({ action: 'wantedDelete', row: w.row, name: w.name }); loadWanted(); }
+      catch (e) { say(e.message, 'err'); rm.disabled = false; }
+    };
+    acts.append(eb, rm);
+    it.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'), acts);
+    return it;
+  }
+  function editWantedItem(it, w) {
+    it.textContent = '';
+    const f = el('div', undefined, 'edit');
+    const fields = {};
+    [['name', 'Item name'], ['brand', 'Brand'], ['size', 'Size'], ['category', 'Category'], ['source', 'Source']].forEach(([k, label]) => {
+      const inp = el('input'); inp.value = w[k] || ''; inp.placeholder = label; inp.setAttribute('aria-label', label);
+      fields[k] = inp; f.append(inp);
+    });
+    const acts = el('div', undefined, 'acts');
+    const sv = el('button', 'Save', 'mini'); sv.type = 'button';
+    const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
+    cx.onclick = () => it.replaceWith(wantedItem(w));
+    sv.onclick = async () => {
+      if (!fields.name.value.trim()) { say('Item name is required.', 'err'); return; }
+      sv.disabled = true;
+      try {
+        await api({ action: 'wantedEdit', row: w.row, orig: w.name, name: fields.name.value.trim(), brand: fields.brand.value.trim(),
+                    size: fields.size.value.trim(), category: fields.category.value.trim(), source: fields.source.value.trim() });
+        say('Item updated.', 'ok'); loadWanted();
+      } catch (e) { say(e.message, 'err'); sv.disabled = false; }
+    };
+    acts.append(sv, cx); f.append(acts); it.append(f);
+  }
   async function loadWanted() {
     $('wList').textContent = 'Loading…';
     try {
       const r = await api({ action: 'wantedList' });
       const box = $('wList'); box.textContent = '';
       if (!r.items.length) { box.appendChild(el('p', 'Nothing on the list yet.', 'hint')); return; }
-      r.items.forEach(w => {
-        const it = el('div', undefined, 'item');
-        const acts = el('div', undefined, 'acts');
-        const rm = el('button', 'Remove', 'mini del'); rm.type = 'button';
-        rm.onclick = async () => {
-          if (!confirm('Remove "' + w.name + '" from the wanted list?')) return;
-          rm.disabled = true;
-          try { await api({ action: 'wantedDelete', row: w.row, name: w.name }); loadWanted(); }
-          catch (e) { say(e.message, 'err'); rm.disabled = false; }
-        };
-        acts.append(rm);
-        it.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'), acts);
-        box.appendChild(it);
-      });
+      r.items.forEach(w => box.appendChild(wantedItem(w)));
     } catch (e) { $('wList').textContent = ''; say(e.message, 'err'); }
   }
 
