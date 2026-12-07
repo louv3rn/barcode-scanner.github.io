@@ -105,6 +105,7 @@
       <strong id="dayHead"></strong>
       <input type="date" id="dayPick" aria-label="Day" style="width:auto;padding:8px">
     </div>
+    <div class="count" id="dayNote" hidden style="color:var(--warn);font-weight:600;margin:6px 0 0">Not today: new sales are recorded on this date.</div>
     <div class="seg" role="group" aria-label="List view">
       <button type="button" id="viewSingle" aria-pressed="true">Sold Today</button>
       <button type="button" id="viewGroup" aria-pressed="false">See Quantities</button>
@@ -227,7 +228,7 @@
   const FIELDS = ['barcode', 'name', 'sell_price', 'net_weight', 'wholesale_price', 'purchase_price', 'category', 'brand', 'supplier'];
 
   let mode = 'sales', scanner = null, running = false, busy = false;
-  let lastCode = '', lastSeen = 0, returnTo = '';
+  let lastCode = '', lastSeen = 0, returnTo = '', pickerAuto = true; // pickerAuto: the date box simply follows today
   let products = null, daySales = [], dayShown = '', dayView = 'single', wanted = [], histData = null;
   const GAP = 1500; // the same barcode must leave the camera this long before it counts again
 
@@ -333,7 +334,7 @@
     hideForm(); $('notFound').hidden = true; say('');
     if (!scanning) stopCam(); else resumeScan();
     if (m === 'products') loadProducts();
-    if (m === 'sales') { if (!$('dayPick').value) $('dayPick').value = todayStr(); loadDay(); }
+    if (m === 'sales') { if (!$('dayPick').value || pickerAuto) { $('dayPick').value = todayStr(); pickerAuto = true; } loadDay(); }
     if (m === 'history') loadHistory();
     if (m === 'wanted') loadWanted();
   }
@@ -424,7 +425,7 @@
       hideForm(); busy = false;
       if (returnTo && returnTo === d.barcode) {
         returnTo = '';
-        await api({ action: 'sell', barcode: d.barcode, qty: 1 });
+        await api({ action: 'sell', barcode: d.barcode, qty: 1, date: $('dayPick').value });
         setMode('sales'); say(msg + ' Sale recorded.', 'ok');
       } else { say(msg, 'ok'); setTimeout(resumeScan, 400); }
     } catch (e) { say(e.message, 'err'); }
@@ -494,7 +495,7 @@
   /* ---------- Sales today ---------- */
   async function addSale(barcode) {
     say('Recording ' + barcode + '…');
-    const r = await api({ action: 'sell', barcode: barcode, qty: 1 });
+    const r = await api({ action: 'sell', barcode: barcode, qty: 1, date: $('dayPick').value });
     if (!r.found) {
       say('Not in your product list.', 'err');
       $('nfText').textContent = 'Barcode ' + barcode + ' is not in your list.';
@@ -506,9 +507,9 @@
       return false;
     }
     $('notFound').hidden = true;
-    say('Sold: ' + dash(r.product.name, r.product.net_weight, fmt(r.product.sell_price)), 'ok');
+    say('Sold: ' + dash(r.product.name, r.product.net_weight, fmt(r.product.sell_price)) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
     if (dayShown === r.date) { daySales.unshift(r.sale); renderDay(); }
-    else { $('dayPick').value = r.date; await loadDay(); }
+    else { $('dayPick').value = r.date; pickerAuto = (r.date === todayStr()); await loadDay(); }
     return true;
   }
 
@@ -522,6 +523,7 @@
   function renderDay() {
     const d = new Date(dayShown + 'T00:00:00');
     $('dayHead').textContent = isNaN(d) ? dayShown : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    $('dayNote').hidden = (dayShown === todayStr());
     const pcs = daySales.reduce((t, s) => t + s.qty, 0), total = daySales.reduce((t, s) => t + (Number(s.total) || 0), 0);
     $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + money(total);
     const box = $('dayList'); box.textContent = '';
@@ -595,7 +597,11 @@
     };
     acts.append(sv, cx); f.append(acts); it.append(f);
   }
-  $('dayPick').addEventListener('change', loadDay);
+  $('dayPick').addEventListener('change', () => { pickerAuto = ($('dayPick').value === todayStr()); loadDay(); });
+  // Left the app open overnight? Come back and the date jumps to the new today (unless you picked another day on purpose).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && mode === 'sales' && pickerAuto && $('dayPick').value !== todayStr()) { $('dayPick').value = todayStr(); loadDay(); }
+  });
   function setView(v) {
     dayView = v;
     $('viewSingle').setAttribute('aria-pressed', v === 'single'); $('viewGroup').setAttribute('aria-pressed', v === 'group');
