@@ -60,8 +60,15 @@
   .mini.del { color: var(--bad); }
   .mini.go { background: var(--accent); border-color: var(--accent); color: #fff; }
   .qty { width: 76px; padding: 7px 9px !important; }
-  .dayhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 18px; }
-  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; margin-top: 14px; }
+  .dayhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sticky { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--paper); padding: 8px 0 10px; margin-top: 6px; border-bottom: 1px solid var(--line); }
+  .big { font-size: 1.15rem; }
+  .price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dates { flex: 0 0 auto; max-width: 118px; text-align: right; font-size: .78rem; color: var(--muted); line-height: 1.3; }
+  .dates div { margin-bottom: 6px; }
+  .dates b { display: block; font-weight: 600; }
+  .item.open { background: rgba(127,127,127,.07); margin: 0 -8px; padding: 10px 8px; border-radius: 10px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; margin-top: 8px; }
   .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px; border-radius: 9px; }
   .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   .wrow { display: flex; gap: 12px; align-items: flex-start; }
@@ -93,6 +100,16 @@
 
   <h1 id="title"></h1>
   <p class="hint" id="hint"></p>
+  <div class="sticky" id="salesHead" hidden>
+    <div class="dayhead">
+      <strong id="dayHead"></strong>
+      <input type="date" id="dayPick" aria-label="Day" style="width:auto;padding:8px">
+    </div>
+    <div class="seg" role="group" aria-label="List view">
+      <button type="button" id="viewSingle" aria-pressed="true">Sold Today</button>
+      <button type="button" id="viewGroup" aria-pressed="false">See Quantities</button>
+    </div>
+  </div>
   <div class="status" id="status" hidden></div>
   <div class="panel" id="notFound" hidden style="margin-top:0;margin-bottom:10px">
     <div id="nfText" style="font-weight:600"></div>
@@ -152,16 +169,8 @@
     <div class="count" id="sInfo"></div>
     <div class="panel" id="sBox" hidden style="padding-top:4px;padding-bottom:4px"><div id="sResults"></div></div>
 
-    <div class="dayhead">
-      <strong id="dayHead"></strong>
-      <input type="date" id="dayPick" aria-label="Day" style="width:auto;padding:8px">
-    </div>
-    <div class="count" id="daySummary"></div>
+    <div class="count" id="daySummary" style="margin-top:14px"></div>
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="dayList"></div></div>
-    <div class="seg" role="group" aria-label="List view">
-      <button type="button" id="viewSingle" aria-pressed="true">1 by 1</button>
-      <button type="button" id="viewGroup" aria-pressed="false">By product</button>
-    </div>
   </section>
 
   <!-- Product history -->
@@ -181,7 +190,7 @@
       </div>
       <div class="grid2">
         <div><label for="w_category">Category</label><input id="w_category"></div>
-        <div><label for="w_source">Source</label><input id="w_source"></div>
+        <div><label for="w_source">Supplier</label><input id="w_source"></div>
       </div>
       <div class="row"><button type="submit" class="main" id="wSave">Add to wanted list</button></div>
     </form>
@@ -225,7 +234,7 @@
   const copy = {
     products: ['Main product list', 'Tap an item to edit it.'],
     purchase: ['Purchase list', 'Scan or type a barcode to record a purchase. It adds to or updates the main list.'],
-    sales:    ['Sales today', 'Scan a barcode, type a barcode number to record a sale, or type a name to search.'],
+    sales:    ['Sales today', 'Scan a barcode, type a barcode number to record a sale, or type a name to search. Tap a sold entry to change its quantity, edit or delete it.'],
     history:  ['Product history', 'Products with more than one supplier or barcode, so you can compare where to buy cheaper.'],
     wanted:   ['Wanted items', 'Things to buy next time. Tick them off when done.']
   };
@@ -320,6 +329,7 @@
     $('scanBox').hidden = !scanning;
     $('manualRow').hidden = (m !== 'purchase');
     ['products', 'sales', 'history', 'wanted'].forEach(k => { $(k + 'Panel').hidden = (k !== m); });
+    $('salesHead').hidden = (m !== 'sales');
     hideForm(); $('notFound').hidden = true; say('');
     if (!scanning) stopCam(); else resumeScan();
     if (m === 'products') loadProducts();
@@ -442,8 +452,10 @@
   function productItem(p) {
     const it = el('div', undefined, 'item tap');
     it.tabIndex = 0; it.setAttribute('role', 'button');
-    it.append(el('strong', p.name),
-      el('div', dash('Barcode ' + p.barcode, p.net_weight, fmt(p.sell_price) && 'Sell ' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ' + fmt(p.wholesale_price), p.category, p.supplier), 'meta'));
+    const top = el('div', undefined, 'top');
+    top.append(el('strong', p.name, 'big'), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : '', 'price'));
+    it.append(top,
+      el('div', dash('Barcode ' + p.barcode, p.net_weight, fmt(p.wholesale_price) && 'Wholesale ₱' + fmt(p.wholesale_price), p.category, p.supplier), 'meta'));
     const open = () => editProductItem(it, p);
     it.addEventListener('click', open);
     it.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
@@ -528,9 +540,15 @@
       box.appendChild(it);
     });
   }
+  let openKey = ''; // the sold entry that is currently expanded
   function saleItem(s) {
-    const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
+    const key = s.row + '|' + s.time, open = (openKey === key);
+    const it = el('div', undefined, 'item tap' + (open ? ' open' : '')), top = el('div', undefined, 'top');
     top.append(el('strong', dash(s.name, s.size)), el('strong', money(s.total)));
+    it.append(top, el('div', dash(s.time, s.barcode, s.qty + ' × ' + money(s.price)), 'meta'));
+    it.addEventListener('click', e => { if (e.target.closest('.acts, .edit')) return; openKey = open ? '' : key; renderDay(); });
+    if (!open) return it;
+
     const keys = () => ({ row: s.row, barcode: s.barcode, time: s.time, date: dayShown });
     const acts = el('div', undefined, 'acts');
     const ql = el('label', 'Qty'); ql.style.margin = '0';
@@ -550,11 +568,11 @@
     db.onclick = async () => {
       if (!confirm('Delete this sale?\n' + s.name + ' × ' + s.qty + ' at ' + s.time)) return;
       db.disabled = true;
-      try { await api(Object.assign({ action: 'delete' }, keys())); say('Sale deleted.', 'ok'); loadDay(); }
+      try { await api(Object.assign({ action: 'delete' }, keys())); openKey = ''; say('Sale deleted.', 'ok'); loadDay(); }
       catch (e) { say(e.message, 'err'); db.disabled = false; }
     };
     acts.append(ql, qi, eb, db);
-    it.append(top, el('div', dash(s.time, s.barcode, money(s.price) + ' each'), 'meta'), acts);
+    it.append(acts);
     return it;
   }
   function editSaleItem(it, s, keys) {
@@ -588,9 +606,10 @@
 
   // Search box: digits only = a barcode (recorded as sold), anything else = search by name etc.
   let sTimer = null, sSeq = 0;
+  function clearSalesResults() { sSeq++; $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = ''; }
   async function runSalesSearch() {
     const q = $('sq').value.trim();
-    if (!q || /^\d+$/.test(q)) { $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = ''; return; }
+    if (!q || /^\d+$/.test(q)) { clearSalesResults(); return; }
     const seq = ++sSeq; $('sInfo').textContent = 'Searching…';
     try {
       const r = await api({ action: 'search', q });
@@ -624,11 +643,11 @@
     const v = $('sq').value.trim(); if (!v) return;
     clearTimeout(sTimer);
     if (/^\d+$/.test(v)) {
-      $('sq').value = ''; $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = '';
+      $('sq').value = ''; clearSalesResults();
       try { await addSale(v); } catch (e) { say(e.message, 'err'); }
     } else runSalesSearch();
   }
-  $('sq').addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(runSalesSearch, 350); });
+  $('sq').addEventListener('input', () => { clearTimeout(sTimer); if (!$('sq').value.trim()) { clearSalesResults(); return; } sTimer = setTimeout(runSalesSearch, 350); });
   $('sq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitSalesInput(); } });
   $('sGo').addEventListener('click', submitSalesInput);
 
@@ -701,13 +720,22 @@
     if (!list.length) { box.appendChild(el('p', q ? 'No matches.' : 'Nothing on the list yet.', 'hint')); return; }
     list.forEach(w => box.appendChild(wantedItem(w)));
   }
+  function fmtStamp(str) {
+    const d = new Date(String(str).replace(' ', 'T'));
+    if (isNaN(d)) return str;
+    const opts = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+    return d.toLocaleString(undefined, opts);
+  }
   function wantedItem(w) {
     const it = el('div', undefined, 'item' + (w.done ? ' done' : '')), row = el('div', undefined, 'wrow');
     const cb = el('input', undefined, 'chk'); cb.type = 'checkbox'; cb.checked = w.done; cb.setAttribute('aria-label', 'Done: ' + w.name);
     cb.onchange = async () => {
       cb.disabled = true;
-      try { await api({ action: 'wantedDone', row: w.row, name: w.name, done: cb.checked }); w.done = cb.checked; renderWanted(); }
-      catch (e) { say(e.message, 'err'); cb.checked = w.done; cb.disabled = false; }
+      try {
+        const r = await api({ action: 'wantedDone', row: w.row, name: w.name, done: cb.checked });
+        w.done = cb.checked; w.completed = r.completed || ''; renderWanted();
+      } catch (e) { say(e.message, 'err'); cb.checked = w.done; cb.disabled = false; }
     };
     const body = el('div', undefined, 'body');
     const acts = el('div', undefined, 'acts');
@@ -721,15 +749,19 @@
       catch (e) { say(e.message, 'err'); rm.disabled = false; }
     };
     acts.append(eb, rm);
-    body.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'),
-                w.added ? el('div', 'Added ' + w.added, 'meta') : el('span'), acts);
-    row.append(cb, body); it.append(row);
+    body.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'), acts);
+
+    const dates = el('div', undefined, 'dates');
+    const line = (label, val) => { const d = el('div'); d.append(el('b', label), document.createTextNode(fmtStamp(val))); return d; };
+    if (w.added) dates.append(line('Date added', w.added));
+    if (w.done && w.completed) dates.append(line('Date completed', w.completed));
+    row.append(cb, body, dates); it.append(row);
     return it;
   }
   function editWantedItem(it, w) {
     it.className = 'item'; it.textContent = '';
     const f = el('div', undefined, 'edit');
-    const defs = [['name', 'Item name (required)'], ['brand', 'Brand'], ['size', 'Size'], ['category', 'Category'], ['source', 'Source']];
+    const defs = [['name', 'Item name (required)'], ['brand', 'Brand'], ['size', 'Size'], ['category', 'Category'], ['source', 'Supplier']];
     const inp = {};
     defs.forEach(([k, label]) => { const x = labeled(label, w[k]); inp[k] = x.inp; f.append(x.wrap); });
     const acts = el('div', undefined, 'acts');
