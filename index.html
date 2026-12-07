@@ -20,11 +20,11 @@
   html, body { margin: 0; }
   body { background: var(--paper); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); --accent: var(--stock); }
-  body[data-mode="sold"] { --accent: var(--sold); }
+  body[data-mode="sales"] { --accent: var(--sold); }
   body[data-mode="wanted"] { --accent: var(--warn); }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 40px; }
-  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
-  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .82rem; padding: 11px 0; border-radius: 9px; }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; background: var(--line); padding: 4px; border-radius: 12px; }
+  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .76rem; padding: 11px 0; border-radius: 9px; }
   nav button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   h1 { font-size: 1.05rem; margin: 16px 0 4px; }
   p.hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
@@ -46,106 +46,131 @@
   .status.ok { border-color: var(--sold); color: var(--sold); }
   .status.err { border-color: var(--bad); color: var(--bad); }
   .status.info { border-color: var(--accent); }
-  .log { list-style: none; margin: 8px 0 0; padding: 0; font-size: .92rem; }
-  .log li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .log li span:last-child { color: var(--muted); white-space: nowrap; }
-  .count { font-variant-numeric: tabular-nums; }
   .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .item:last-child { border-bottom: 0; }
   .item .top { display: flex; justify-content: space-between; gap: 8px; }
   .item .meta { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
   .item strong { user-select: text; -webkit-user-select: text; }
-  .item .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  .item .edit { display: grid; gap: 8px; }
+  .item .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .item .edit { display: grid; gap: 4px; }
+  .item .edit label { margin: 6px 0 2px; }
   .item input { padding: 9px; }
+  .item.tap { cursor: pointer; }
   .mini { font: inherit; font-size: .88rem; font-weight: 600; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .mini.del { color: var(--bad); }
+  .mini.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .qty { width: 76px; padding: 7px 9px !important; }
+  .dayhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 18px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; margin-top: 14px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px; border-radius: 9px; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .wrow { display: flex; gap: 12px; align-items: flex-start; }
+  .wrow .body { flex: 1; min-width: 0; }
+  .chk { width: 24px; height: 24px; margin-top: 1px; flex: 0 0 auto; accent-color: var(--accent); padding: 0; }
+  .item.done strong { text-decoration: line-through; color: var(--muted); }
+  .item.done .meta { text-decoration: line-through; }
+  .group { margin-top: 14px; }
+  .group > strong { font-size: 1.02rem; }
+  .entry { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .entry.cur { border-color: var(--accent); }
+  .tag { font-size: .75rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .entry.cur .tag { color: var(--accent); }
+  .count { color: var(--muted); font-size: .88rem; margin: 8px 0 0; }
   details { margin-top: 22px; }
   summary { color: var(--muted); font-size: .9rem; }
   [hidden] { display: none !important; }
 </style>
 </head>
-<body data-mode="stock">
+<body data-mode="sales">
 <main>
-  <nav role="tablist" aria-label="Mode">
-    <button role="tab" data-mode="stock" aria-selected="true">Stock</button>
-    <button role="tab" data-mode="sold" aria-selected="false">Sold</button>
-    <button role="tab" data-mode="today" aria-selected="false">Today</button>
-    <button role="tab" data-mode="find" aria-selected="false">Find</button>
+  <nav role="tablist" aria-label="Section">
+    <button role="tab" data-mode="products" aria-selected="false">Products</button>
+    <button role="tab" data-mode="purchase" aria-selected="false">Purchase</button>
+    <button role="tab" data-mode="sales" aria-selected="true">Sales</button>
+    <button role="tab" data-mode="history" aria-selected="false">History</button>
     <button role="tab" data-mode="wanted" aria-selected="false">Wanted</button>
   </nav>
 
   <h1 id="title"></h1>
   <p class="hint" id="hint"></p>
   <div class="status" id="status" hidden></div>
+  <div class="panel" id="notFound" hidden style="margin-top:0;margin-bottom:10px">
+    <div id="nfText" style="font-weight:600"></div>
+    <div class="row" style="margin-bottom:0"><button class="mini go" id="nfBtn" type="button">Add it in Purchase</button></div>
+  </div>
 
-  <!-- Stock + Sold: scanner -->
+  <!-- Purchase + Sales: scanner -->
   <section id="scanBox">
     <div id="reader"></div>
-    <div class="row">
-      <button class="main" id="camBtn">Start camera</button>
-    </div>
+    <div class="row"><button class="main" id="camBtn">Start camera</button></div>
     <div class="row" id="manualRow">
       <input id="manualCode" inputmode="numeric" placeholder="Or type a barcode number" autocomplete="off">
       <button class="alt" id="manualGo" style="flex:0 0 auto">Go</button>
     </div>
   </section>
 
+  <!-- Purchase form -->
   <form id="form" hidden autocomplete="off">
+    <p class="hint" id="pNote" style="margin-top:0"></p>
     <label for="f_barcode">Barcode <small>(required)</small></label>
     <input id="f_barcode" inputmode="numeric" required>
     <label for="f_name">Name <small>(required)</small></label>
     <input id="f_name" required>
     <div class="grid2">
-      <div><label for="f_sell_price">Sell price <small>(required)</small></label><input id="f_sell_price" inputmode="decimal" required></div>
-      <div><label for="f_sell_size">Sell size</label><input id="f_sell_size"></div>
+      <div><label for="f_sell_price">Sell price/pc <small>(required)</small></label><input id="f_sell_price" inputmode="decimal" required></div>
+      <div><label for="f_net_weight">Net weight</label><input id="f_net_weight"></div>
     </div>
     <div class="grid2">
-      <div><label for="f_purchase_price">Purchase price</label><input id="f_purchase_price" inputmode="decimal"></div>
-      <div><label for="f_purchase_size">Purchase size</label><input id="f_purchase_size"></div>
+      <div><label for="f_wholesale_price">Sell wholesale price</label><input id="f_wholesale_price" inputmode="decimal"></div>
+      <div><label for="f_purchase_price">Purchase price/pc</label><input id="f_purchase_price" inputmode="decimal"></div>
     </div>
     <div class="grid2">
-      <div><label for="f_wholesale_price">Wholesale price</label><input id="f_wholesale_price" inputmode="decimal"></div>
-      <div><label for="f_wholesale_size">Wholesale size</label><input id="f_wholesale_size"></div>
-    </div>
-    <div class="grid2">
-      <div><label for="f_brand">Brand</label><input id="f_brand"></div>
       <div><label for="f_category">Category</label><input id="f_category"></div>
+      <div><label for="f_brand">Brand</label><input id="f_brand"></div>
     </div>
-    <label for="f_source">Source</label>
-    <input id="f_source">
+    <label for="f_supplier">Supplier</label>
+    <input id="f_supplier">
     <div class="row">
       <button type="button" class="alt" id="cancelBtn">Cancel</button>
-      <button type="submit" class="main" id="saveBtn">Save</button>
+      <button type="submit" class="main" id="saveBtn">Save purchase</button>
     </div>
   </form>
 
-  <div class="panel" id="logPanel" hidden>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <strong>Sold this session: <span class="count" id="soldCount">0</span></strong>
-      <button class="mini del" id="undoBtn" type="button" disabled>Undo last</button>
-    </div>
-    <ul class="log" id="log"></ul>
-  </div>
+  <!-- Products (main list) -->
+  <section id="productsPanel" hidden>
+    <input type="search" id="mq" placeholder="Search the list" autocomplete="off" autocapitalize="off">
+    <div class="count" id="mCount"></div>
+    <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="mList"></div></div>
+  </section>
 
-  <!-- Today -->
-  <section id="todayPanel" hidden>
-    <div class="row">
-      <input type="date" id="dayPick" aria-label="Day">
-      <button class="alt" id="dayRefresh" style="flex:0 0 auto">Refresh</button>
+  <!-- Sales today -->
+  <section id="salesPanel" hidden>
+    <div class="row" style="margin-top:0">
+      <input id="sq" placeholder="Barcode number, or name / category / supplier…" autocomplete="off" autocapitalize="off" enterkeyhint="go">
+      <button class="alt" id="sGo" style="flex:0 0 auto">Go</button>
     </div>
-    <div class="panel" id="daySummary"></div>
+    <div class="count" id="sInfo"></div>
+    <div class="panel" id="sBox" hidden style="padding-top:4px;padding-bottom:4px"><div id="sResults"></div></div>
+
+    <div class="dayhead">
+      <strong id="dayHead"></strong>
+      <input type="date" id="dayPick" aria-label="Day" style="width:auto;padding:8px">
+    </div>
+    <div class="count" id="daySummary"></div>
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="dayList"></div></div>
+    <div class="seg" role="group" aria-label="List view">
+      <button type="button" id="viewSingle" aria-pressed="true">1 by 1</button>
+      <button type="button" id="viewGroup" aria-pressed="false">By product</button>
+    </div>
   </section>
 
-  <!-- Find product -->
-  <section id="findPanel" hidden>
-    <input type="search" id="q" placeholder="Name, barcode, brand, size, category, source" autocomplete="off" autocapitalize="off" enterkeyhint="search">
-    <div class="hint" id="findInfo" style="margin-top:8px"></div>
-    <div class="panel" id="findBox" style="padding-top:4px;padding-bottom:4px" hidden><div id="results"></div></div>
+  <!-- Product history -->
+  <section id="historyPanel" hidden>
+    <input type="search" id="hq" placeholder="Search history" autocomplete="off" autocapitalize="off">
+    <div id="hList"></div>
   </section>
 
-  <!-- Wanted items -->
+  <!-- Wanted -->
   <section id="wantedPanel" hidden>
     <form id="wForm" autocomplete="off" style="margin-top:0">
       <label for="w_name">Item / product name <small>(required)</small></label>
@@ -160,6 +185,7 @@
       </div>
       <div class="row"><button type="submit" class="main" id="wSave">Add to wanted list</button></div>
     </form>
+    <input type="search" id="wq" placeholder="Search wanted items" autocomplete="off" autocapitalize="off" style="margin-top:12px">
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="wList"></div></div>
   </section>
 
@@ -185,19 +211,23 @@
   };
   function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
   function money(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
-  const dash = (...a) => a.filter(x => x !== '' && x !== undefined && x !== null).join(' · ');
+  function fmt(v) { return (v === '' || v === null || v === undefined) ? '' : money(v); }
+  const dash = (...a) => a.filter(x => x !== '' && x !== undefined && x !== null && x !== false).join(' · ');
+  const low = v => String(v === undefined || v === null ? '' : v).toLowerCase();
+  const byName = (a, b) => low(a.name).localeCompare(low(b.name));
+  const FIELDS = ['barcode', 'name', 'sell_price', 'net_weight', 'wholesale_price', 'purchase_price', 'category', 'brand', 'supplier'];
 
-  let mode = 'stock', scanner = null, running = false, busy = false;
-  let lastCode = '', lastSeen = 0, soldCount = 0, dayShown = '';
-  const sessionSales = [];
-  const GAP = 1500; // the same barcode must leave the camera for this long before it counts again
+  let mode = 'sales', scanner = null, running = false, busy = false;
+  let lastCode = '', lastSeen = 0, returnTo = '';
+  let products = null, daySales = [], dayShown = '', dayView = 'single', wanted = [], histData = null;
+  const GAP = 1500; // the same barcode must leave the camera this long before it counts again
 
   const copy = {
-    stock:  ['Add products to your list', 'Scan or type a barcode, fill in the name and sell price, then save.'],
-    sold:   ['Record sold items', 'Each scan logs one sale. Take the barcode away from the camera, then scan again for more quantity.'],
-    today:  ['Sales for the day', 'Edit a sale, or delete it if it was scanned by accident.'],
-    find:   ['Find product', 'Scan a barcode, or type any part of a name, barcode, brand, size, category or source.'],
-    wanted: ['Wanted items', 'Things to buy next time. Only the name is required.']
+    products: ['Main product list', 'Tap an item to edit it.'],
+    purchase: ['Purchase list', 'Scan or type a barcode to record a purchase. It adds to or updates the main list.'],
+    sales:    ['Sales today', 'Scan a barcode, type a barcode number to record a sale, or type a name to search.'],
+    history:  ['Product history', 'Products with more than one supplier or barcode, so you can compare where to buy cheaper.'],
+    wanted:   ['Wanted items', 'Things to buy next time. Tick them off when done.']
   };
 
   /* ---------- API ---------- */
@@ -216,8 +246,9 @@
     const s = $('status');
     s.textContent = text; s.className = 'status ' + (kind || 'info'); s.hidden = !text;
   }
-  // Beep: a tiny generated WAV played through an <audio> element. iOS only allows it after a tap,
-  // so it is "unlocked" the first time you touch the page (for example the Start camera button).
+
+  // Beep: a tiny generated WAV in an <audio> element (still plays with the iPhone silent switch on).
+  // iOS needs one tap first, so it is unlocked on the first touch of the page.
   let beepEl = null, audioCtx = null;
   function makeBeepUrl() {
     const rate = 22050, n = Math.floor(rate * 0.14), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
@@ -257,30 +288,46 @@
     } catch (e) {}
   }
   document.addEventListener('pointerdown', unlockAudio, { once: true });
-  function showForm(data) {
-    $('form').hidden = false;
-    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','wholesale_price','wholesale_size','brand','category','source']
-      .forEach(k => { $('f_' + k).value = data[k] || ''; });
-    $('f_name').focus();
-  }
-  function hideForm() { $('form').hidden = true; }
 
+  function copyText(text, btn) {
+    const done = () => { const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = old; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.focus(); t.select();
+    try { document.execCommand('copy'); done(); } catch (e) { say('Could not copy. Press and hold the text to copy it.', 'err'); }
+    t.remove();
+  }
+
+  function labeled(labelText, value, opts) {
+    opts = opts || {};
+    const wrap = el('div');
+    wrap.append(el('label', labelText));
+    const inp = el('input'); inp.value = (value === undefined || value === null) ? '' : value;
+    if (opts.numeric) inp.inputMode = 'decimal';
+    wrap.append(inp);
+    return { wrap, inp };
+  }
+
+  /* ---------- Modes ---------- */
   function setMode(m) {
     mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
     $('title').textContent = copy[m][0]; $('hint').textContent = copy[m][1];
-    const scanning = (m === 'stock' || m === 'sold' || m === 'find');
+    const scanning = (m === 'purchase' || m === 'sales');
     $('scanBox').hidden = !scanning;
-    $('manualRow').hidden = (m === 'find');
-    $('logPanel').hidden = (m !== 'sold');
-    $('todayPanel').hidden = (m !== 'today');
-    $('findPanel').hidden = (m !== 'find');
-    $('wantedPanel').hidden = (m !== 'wanted');
-    hideForm(); say('');
+    $('manualRow').hidden = (m !== 'purchase');
+    ['products', 'sales', 'history', 'wanted'].forEach(k => { $(k + 'Panel').hidden = (k !== m); });
+    hideForm(); $('notFound').hidden = true; say('');
     if (!scanning) stopCam(); else resumeScan();
-    if (m === 'today') { if (!$('dayPick').value) $('dayPick').value = new Date().toLocaleDateString('en-CA'); loadDay(); }
+    if (m === 'products') loadProducts();
+    if (m === 'sales') { if (!$('dayPick').value) $('dayPick').value = todayStr(); loadDay(); }
+    if (m === 'history') loadHistory();
     if (m === 'wanted') loadWanted();
   }
+  function todayStr() { return new Date().toLocaleDateString('en-CA'); }
 
   /* ---------- Camera ---------- */
   function startCam() {
@@ -304,48 +351,33 @@
   function pauseScan() { try { scanner.pause(true); } catch (e) {} }
   function resumeScan() { lastSeen = Date.now(); try { scanner.resume(); } catch (e) {} }
 
-  // Called many times per second while a barcode is in view.
-  // Every sighting refreshes lastSeen, so a barcode held in front of the camera is counted once.
+  // Called many times per second while a barcode is in view; a barcode held in view counts once.
   function onScan(code) {
     const now = Date.now();
-    const sameAsBefore = (code === lastCode);
-    const gap = now - lastSeen;
+    const same = (code === lastCode), gap = now - lastSeen;
     lastSeen = now;
     if (busy) return;
-    if (sameAsBefore && gap < GAP) return;
+    if (same && gap < GAP) return;
     lastCode = code;
     beep();
     handleCode(code);
   }
 
-  /* ---------- Core flow ---------- */
   async function handleCode(code) {
     code = String(code).trim(); if (!code) return;
     busy = true;
     try {
-      if (mode === 'find') {
-        $('q').value = code;
-        runFind();
-        $('findInfo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } else if (mode === 'stock') {
+      if (mode === 'purchase') {
         pauseScan();
         say('Checking ' + code + '…');
         const r = await api({ action: 'lookup', barcode: code });
-        if (r.product) { say('Already in your list. You can update it below.', 'info'); showForm(r.product); }
-        else { say('New barcode ' + code, 'info'); showForm({ barcode: code }); }
-      } else if (mode === 'sold') {
-        say('Recording ' + code + '…');
-        const r = await api({ action: 'sell', barcode: code });
-        if (r.found) {
-          logSale(r.product, { row: r.row, barcode: code, time: r.time, date: r.date });
-          say('Sold: ' + r.product.name + (r.product.sell_size ? ' (' + r.product.sell_size + ')' : '') + ' · ' + r.product.sell_price, 'ok');
-          lastSeen = Date.now();
-          setTimeout(() => { lastSeen = Date.now(); busy = false; }, 900);
-          return;
-        }
-        pauseScan();
-        say('Not in your list yet. Add it and the sale will be recorded.', 'err');
-        showForm({ barcode: code });
+        if (r.product) { say('Found: ' + r.product.name, 'info'); showForm(r.product, true); }
+        else { say('New barcode ' + code, 'info'); showForm({ barcode: code }, false); }
+      } else if (mode === 'sales') {
+        await addSale(code);
+        lastSeen = Date.now();
+        setTimeout(() => { lastSeen = Date.now(); busy = false; }, 900);
+        return;
       }
     } catch (e) {
       say(e.message, 'err');
@@ -355,170 +387,329 @@
     busy = false;
   }
 
-  function logSale(p, meta) {
-    sessionSales.push(meta); $('undoBtn').disabled = false;
-    soldCount++; $('soldCount').textContent = soldCount;
-    const li = document.createElement('li');
-    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    li.append(el('span', dash(p.name, p.sell_size, p.sell_price)), el('span', t));
-    $('log').prepend(li);
-    while ($('log').children.length > 8) $('log').lastChild.remove();
+  /* ---------- Purchase ---------- */
+  function showForm(data, exists) {
+    $('form').hidden = false;
+    FIELDS.forEach(k => { $('f_' + k).value = (k === 'supplier') ? '' : (data[k] === undefined || data[k] === null ? '' : data[k]); });
+    $('f_supplier').placeholder = data.supplier ? 'Current: ' + data.supplier + ' (blank = keep)' : 'Supplier';
+    $('pNote').textContent = exists
+      ? 'Already in your list. Change what is different. A new supplier moves the current entry to Product History; leave supplier blank to keep it.'
+      : (returnTo ? 'New item. After saving, the sale will be recorded.' : 'New item.');
+    if (!data.name) $('f_name').focus();
   }
+  function hideForm() { $('form').hidden = true; }
 
-  /* ---------- Product form (Stock / unknown barcode while selling) ---------- */
   $('form').addEventListener('submit', async ev => {
     ev.preventDefault();
-    const d = { action: 'save' };
-    ['barcode','name','sell_price','sell_size','purchase_price','purchase_size','wholesale_price','wholesale_size','brand','category','source']
-      .forEach(k => { d[k] = $('f_' + k).value.trim(); });
-    if (!d.barcode || !d.name || !d.sell_price) { say('Barcode, name and sell price are required.', 'err'); return; }
+    const d = { action: 'purchase' };
+    FIELDS.forEach(k => { d[k] = $('f_' + k).value.trim(); });
+    if (!d.barcode || !d.name || !d.sell_price) { say('Barcode, name and sell price/pc are required.', 'err'); return; }
     $('saveBtn').disabled = true;
     try {
       const r = await api(d);
-      let msg = (r.updated ? 'Updated: ' : 'Saved: ') + d.name;
-      if (mode === 'sold') {
-        const s = await api({ action: 'sell', barcode: d.barcode });
-        if (s.found) { logSale(s.product, { row: s.row, barcode: d.barcode, time: s.time, date: s.date }); msg += ' and recorded as sold'; }
-      }
-      say(msg, 'ok'); hideForm();
-      busy = false; setTimeout(resumeScan, 400);
+      products = null; histData = null;
+      let msg = r.action === 'added' ? 'Added to main list: ' + d.name
+        : r.action === 'supplier_changed' ? 'New supplier saved for ' + d.name + '. Previous entry' + (r.previous_supplier ? ' (' + r.previous_supplier + ')' : '') + ' moved to Product History.'
+        : 'Updated: ' + d.name;
+      hideForm(); busy = false;
+      if (returnTo && returnTo === d.barcode) {
+        returnTo = '';
+        await api({ action: 'sell', barcode: d.barcode, qty: 1 });
+        setMode('sales'); say(msg + ' Sale recorded.', 'ok');
+      } else { say(msg, 'ok'); setTimeout(resumeScan, 400); }
     } catch (e) { say(e.message, 'err'); }
     $('saveBtn').disabled = false;
   });
-  $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); busy = false; resumeScan(); });
+  $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); returnTo = ''; busy = false; resumeScan(); });
 
-  /* ---------- Undo last scan ---------- */
-  $('undoBtn').addEventListener('click', async () => {
-    const m = sessionSales[sessionSales.length - 1]; if (!m) return;
-    $('undoBtn').disabled = true;
-    try {
-      await api({ action: 'delete', row: m.row, barcode: m.barcode, time: m.time, date: m.date });
-      sessionSales.pop(); soldCount--; $('soldCount').textContent = soldCount;
-      if ($('log').firstChild) $('log').firstChild.remove();
-      say('Last scan removed from your sales sheet.', 'ok');
-    } catch (e) { say(e.message + ' Use the Today tab to fix it.', 'err'); }
-    $('undoBtn').disabled = sessionSales.length === 0;
-  });
-
-  /* ---------- Today: list, edit, delete ---------- */
-  async function loadDay() {
-    $('dayList').textContent = 'Loading…'; $('daySummary').textContent = '';
-    try { const r = await api({ action: 'list', date: $('dayPick').value }); dayShown = r.date; renderDay(r.sales); }
-    catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
+  /* ---------- Main product list ---------- */
+  async function loadProducts() {
+    if (!products) {
+      $('mList').textContent = 'Loading…'; $('mCount').textContent = '';
+      try { products = (await api({ action: 'products' })).products; }
+      catch (e) { $('mList').textContent = ''; say(e.message, 'err'); return; }
+    }
+    renderProducts();
   }
-  function renderDay(sales) {
-    const total = sales.reduce((t, s) => t + (Number(s.price) || 0), 0);
-    $('daySummary').textContent = sales.length + ' sold · total ' + money(total);
-    const box = $('dayList'); box.textContent = '';
-    if (!sales.length) { box.appendChild(el('p', 'No sales on this day.', 'hint')); return; }
-    sales.forEach(s => box.appendChild(saleItem(s)));
+  function renderProducts() {
+    const q = low($('mq').value).trim();
+    const list = products.filter(p => !q || low([p.barcode, p.name, p.net_weight, p.category, p.supplier, p.brand].join(' ')).includes(q)).sort(byName);
+    $('mCount').textContent = list.length + (q ? ' of ' + products.length : '') + ' products';
+    const box = $('mList'); box.textContent = '';
+    if (!list.length) { box.appendChild(el('p', products.length ? 'No matches.' : 'No products yet. Add some in Purchase.', 'hint')); return; }
+    list.forEach(p => box.appendChild(productItem(p)));
   }
-  function saleItem(s) {
-    const li = el('div', undefined, 'item');
-    const top = el('div', undefined, 'top');
-    top.append(el('strong', dash(s.name, s.size)), el('span', money(s.price)));
-    const acts = el('div', undefined, 'acts');
-    const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
-    const db = el('button', 'Delete', 'mini del'); db.type = 'button';
-    eb.onclick = () => editSaleItem(li, s);
-    db.onclick = async () => {
-      if (!confirm('Delete this sale?\n' + s.name + ' at ' + s.time)) return;
-      db.disabled = true;
-      try { await api({ action: 'delete', row: s.row, barcode: s.barcode, time: s.time, date: dayShown }); say('Sale deleted.', 'ok'); loadDay(); }
-      catch (e) { say(e.message, 'err'); db.disabled = false; }
-    };
-    acts.append(eb, db);
-    li.append(top, el('div', s.time + ' · ' + s.barcode, 'meta'), acts);
-    return li;
+  function productItem(p) {
+    const it = el('div', undefined, 'item tap');
+    it.tabIndex = 0; it.setAttribute('role', 'button');
+    it.append(el('strong', p.name),
+      el('div', dash('Barcode ' + p.barcode, p.net_weight, fmt(p.sell_price) && 'Sell ' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ' + fmt(p.wholesale_price), p.category, p.supplier), 'meta'));
+    const open = () => editProductItem(it, p);
+    it.addEventListener('click', open);
+    it.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+    return it;
   }
-  function editSaleItem(li, s) {
-    li.textContent = '';
+  function editProductItem(it, p) {
+    const fresh = it.cloneNode(false); // drop the click-to-edit handlers
+    fresh.className = 'item'; fresh.removeAttribute('role'); fresh.removeAttribute('tabindex');
+    it.replaceWith(fresh); it = fresh;
     const f = el('div', undefined, 'edit');
-    const n = el('input'); n.value = s.name; n.setAttribute('aria-label', 'Name');
-    const z = el('input'); z.value = s.size; z.placeholder = 'Size'; z.setAttribute('aria-label', 'Size');
-    const pr = el('input'); pr.value = s.price; pr.inputMode = 'decimal'; pr.setAttribute('aria-label', 'Price');
+    f.append(el('strong', 'Barcode ' + p.barcode));
+    const defs = [['name', 'Name (required)'], ['net_weight', 'Net weight'], ['sell_price', 'Sell price/pc (required)', 1],
+                  ['wholesale_price', 'Sell wholesale price', 1], ['category', 'Category'], ['supplier', 'Supplier'],
+                  ['purchase_price', 'Purchase price/pc', 1], ['brand', 'Brand']];
+    const inp = {};
+    defs.forEach(([k, label, numeric]) => { const x = labeled(label, p[k], { numeric }); inp[k] = x.inp; f.append(x.wrap); });
     const acts = el('div', undefined, 'acts');
-    const sv = el('button', 'Save', 'mini'); sv.type = 'button';
+    const sv = el('button', 'Save', 'mini go'); sv.type = 'button';
     const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
-    cx.onclick = () => li.replaceWith(saleItem(s));
+    cx.onclick = () => it.replaceWith(productItem(p));
     sv.onclick = async () => {
-      if (!n.value.trim() || !pr.value.trim()) { say('Name and price are required.', 'err'); return; }
+      if (!inp.name.value.trim() || !inp.sell_price.value.trim()) { say('Name and sell price/pc are required.', 'err'); return; }
       sv.disabled = true;
+      const d = { action: 'editProduct', row: p.row, barcode: p.barcode };
+      defs.forEach(([k]) => { d[k] = inp[k].value.trim(); });
       try {
-        await api({ action: 'edit', row: s.row, barcode: s.barcode, time: s.time, date: dayShown, name: n.value.trim(), size: z.value.trim(), price: pr.value.trim() });
-        say('Sale updated.', 'ok'); loadDay();
+        await api(d);
+        defs.forEach(([k]) => { p[k] = inp[k].value.trim(); });
+        histData = null; say('Saved: ' + p.name, 'ok'); renderProducts();
       } catch (e) { say(e.message, 'err'); sv.disabled = false; }
     };
-    acts.append(sv, cx); f.append(n, z, pr, acts); li.append(f);
+    acts.append(sv, cx); f.append(acts); it.append(f);
   }
-  $('dayRefresh').addEventListener('click', loadDay);
-  $('dayPick').addEventListener('change', loadDay);
+  $('mq').addEventListener('input', () => { if (products) renderProducts(); });
 
-  /* ---------- Find product ---------- */
-  let findTimer = null, findSeq = 0;
-  function copyText(text, btn) {
-    const done = () => { const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = old; }, 1200); };
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done)); }
-    else fallbackCopy(text, done);
+  /* ---------- Sales today ---------- */
+  async function addSale(barcode) {
+    say('Recording ' + barcode + '…');
+    const r = await api({ action: 'sell', barcode: barcode, qty: 1 });
+    if (!r.found) {
+      say('Not in your product list.', 'err');
+      $('nfText').textContent = 'Barcode ' + barcode + ' is not in your list.';
+      $('nfBtn').onclick = () => {
+        returnTo = barcode; setMode('purchase'); showForm({ barcode: barcode }, false);
+        say('Add the product. The sale is recorded when you save.', 'info');
+      };
+      $('notFound').hidden = false;
+      return false;
+    }
+    $('notFound').hidden = true;
+    say('Sold: ' + dash(r.product.name, r.product.net_weight, fmt(r.product.sell_price)), 'ok');
+    if (dayShown === r.date) { daySales.unshift(r.sale); renderDay(); }
+    else { $('dayPick').value = r.date; await loadDay(); }
+    return true;
   }
-  function fallbackCopy(text, done) {
-    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-    document.body.appendChild(t); t.focus(); t.select();
-    try { document.execCommand('copy'); done(); } catch (e) { say('Could not copy. Press and hold the text to copy it.', 'err'); }
-    t.remove();
-  }
-  async function runFind() {
-    const q = $('q').value.trim();
-    if (!q) { $('results').textContent = ''; $('findBox').hidden = true; $('findInfo').textContent = ''; return; }
-    const seq = ++findSeq;
-    $('findInfo').textContent = 'Searching…';
+
+  async function loadDay() {
+    $('dayList').textContent = 'Loading…';
     try {
-      const r = await api({ action: 'search', q });
-      if (seq !== findSeq) return;
-      renderFind(r);
-    } catch (e) { if (seq === findSeq) { $('findInfo').textContent = ''; say(e.message, 'err'); } }
+      const r = await api({ action: 'list', date: $('dayPick').value || todayStr() });
+      dayShown = r.date; daySales = r.sales; renderDay();
+    } catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
   }
-  function renderFind(r) {
-    const box = $('results'); box.textContent = '';
-    $('findBox').hidden = r.results.length === 0;
-    $('findInfo').textContent = r.results.length === 0 ? 'No matches.'
-      : (r.partial ? 'No full match. Showing close results (' + r.results.length + ').' : r.results.length + ' found');
-    r.results.forEach(p => {
-      const it = el('div', undefined, 'item');
-      const top = el('div', undefined, 'top');
-      top.append(el('strong', p.name), el('span', money(p.sell_price)));
-      const acts = el('div', undefined, 'acts');
-      const cn = el('button', 'Copy name', 'mini'); cn.type = 'button'; cn.onclick = () => copyText(String(p.name), cn);
-      const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button'; cb.onclick = () => copyText(String(p.barcode), cb);
-      acts.append(cn, cb);
-      it.append(top,
-        el('div', 'Barcode ' + p.barcode, 'meta'),
-        el('div', dash(p.sell_size && 'Sell size ' + p.sell_size, p.purchase_price !== '' && 'Bought ' + dash(p.purchase_size, money(p.purchase_price)), p.wholesale_price !== '' && 'Wholesale ' + dash(p.wholesale_size, money(p.wholesale_price))), 'meta'),
-        el('div', dash(p.brand, p.category, p.source), 'meta'),
-        acts);
+  function renderDay() {
+    const d = new Date(dayShown + 'T00:00:00');
+    $('dayHead').textContent = isNaN(d) ? dayShown : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    const pcs = daySales.reduce((t, s) => t + s.qty, 0), total = daySales.reduce((t, s) => t + (Number(s.total) || 0), 0);
+    $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + money(total);
+    const box = $('dayList'); box.textContent = '';
+    if (!daySales.length) { box.appendChild(el('p', 'No sales on this day.', 'hint')); return; }
+    if (dayView === 'single') { daySales.forEach(s => box.appendChild(saleItem(s))); return; }
+    const map = new Map();
+    daySales.forEach(s => {
+      const key = s.barcode || s.name;
+      const g = map.get(key) || { name: s.name, size: s.size, qty: 0, total: 0, n: 0 };
+      g.qty += s.qty; g.total += Number(s.total) || 0; g.n++; map.set(key, g);
+    });
+    [...map.values()].sort((a, b) => b.qty - a.qty || byName(a, b)).forEach(g => {
+      const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
+      top.append(el('strong', dash(g.name, g.size)), el('strong', '× ' + g.qty));
+      it.append(top, el('div', 'Total ' + money(g.total) + ' · ' + g.n + (g.n === 1 ? ' entry' : ' entries'), 'meta'));
       box.appendChild(it);
     });
   }
-  $('q').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(runFind, 350); });
-  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(findTimer); runFind(); $('q').blur(); } });
+  function saleItem(s) {
+    const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
+    top.append(el('strong', dash(s.name, s.size)), el('strong', money(s.total)));
+    const keys = () => ({ row: s.row, barcode: s.barcode, time: s.time, date: dayShown });
+    const acts = el('div', undefined, 'acts');
+    const ql = el('label', 'Qty'); ql.style.margin = '0';
+    const qi = el('input', undefined, 'qty'); qi.type = 'number'; qi.min = '1'; qi.step = '1'; qi.inputMode = 'numeric'; qi.value = s.qty;
+    qi.setAttribute('aria-label', 'Quantity');
+    qi.addEventListener('change', async () => {
+      const q = Math.max(1, Math.floor(Number(qi.value) || 1)); qi.value = q;
+      if (q === s.qty) return;
+      try {
+        const r = await api(Object.assign({ action: 'qty', qty: q }, keys()));
+        s.qty = r.qty; s.total = r.total; say('Quantity updated: ' + s.name + ' × ' + s.qty + ' = ' + money(s.total), 'ok'); renderDay();
+      } catch (e) { say(e.message, 'err'); qi.value = s.qty; }
+    });
+    const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
+    const db = el('button', 'Delete', 'mini del'); db.type = 'button';
+    eb.onclick = () => editSaleItem(it, s, keys);
+    db.onclick = async () => {
+      if (!confirm('Delete this sale?\n' + s.name + ' × ' + s.qty + ' at ' + s.time)) return;
+      db.disabled = true;
+      try { await api(Object.assign({ action: 'delete' }, keys())); say('Sale deleted.', 'ok'); loadDay(); }
+      catch (e) { say(e.message, 'err'); db.disabled = false; }
+    };
+    acts.append(ql, qi, eb, db);
+    it.append(top, el('div', dash(s.time, s.barcode, money(s.price) + ' each'), 'meta'), acts);
+    return it;
+  }
+  function editSaleItem(it, s, keys) {
+    it.textContent = '';
+    const f = el('div', undefined, 'edit');
+    const n = labeled('Name', s.name), z = labeled('Size', s.size), pr = labeled('Price each', s.price, { numeric: true });
+    f.append(n.wrap, z.wrap, pr.wrap);
+    const acts = el('div', undefined, 'acts');
+    const sv = el('button', 'Save', 'mini go'); sv.type = 'button';
+    const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
+    cx.onclick = () => it.replaceWith(saleItem(s));
+    sv.onclick = async () => {
+      if (!n.inp.value.trim() || !pr.inp.value.trim()) { say('Name and price are required.', 'err'); return; }
+      sv.disabled = true;
+      try {
+        const r = await api(Object.assign({ action: 'edit', name: n.inp.value.trim(), size: z.inp.value.trim(), price: pr.inp.value.trim() }, keys()));
+        s.name = n.inp.value.trim(); s.size = z.inp.value.trim(); s.price = pr.inp.value.trim(); s.total = r.total;
+        say('Sale updated.', 'ok'); renderDay();
+      } catch (e) { say(e.message, 'err'); sv.disabled = false; }
+    };
+    acts.append(sv, cx); f.append(acts); it.append(f);
+  }
+  $('dayPick').addEventListener('change', loadDay);
+  function setView(v) {
+    dayView = v;
+    $('viewSingle').setAttribute('aria-pressed', v === 'single'); $('viewGroup').setAttribute('aria-pressed', v === 'group');
+    renderDay();
+  }
+  $('viewSingle').addEventListener('click', () => setView('single'));
+  $('viewGroup').addEventListener('click', () => setView('group'));
 
-  /* ---------- Wanted items ---------- */
+  // Search box: digits only = a barcode (recorded as sold), anything else = search by name etc.
+  let sTimer = null, sSeq = 0;
+  async function runSalesSearch() {
+    const q = $('sq').value.trim();
+    if (!q || /^\d+$/.test(q)) { $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = ''; return; }
+    const seq = ++sSeq; $('sInfo').textContent = 'Searching…';
+    try {
+      const r = await api({ action: 'search', q });
+      if (seq !== sSeq) return;
+      renderSalesResults(r);
+    } catch (e) { if (seq === sSeq) { $('sInfo').textContent = ''; say(e.message, 'err'); } }
+  }
+  function renderSalesResults(r) {
+    const box = $('sResults'); box.textContent = '';
+    $('sBox').hidden = r.results.length === 0;
+    $('sInfo').textContent = r.results.length === 0 ? 'No matches.'
+      : (r.partial ? 'No full match. Showing close results (' + r.results.length + ').' : r.results.length + ' found');
+    r.results.forEach(p => {
+      const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
+      top.append(el('strong', p.name), el('span', fmt(p.sell_price)));
+      const acts = el('div', undefined, 'acts');
+      const add = el('button', '+ Add to sale', 'mini go'); add.type = 'button';
+      add.onclick = async () => {
+        add.disabled = true;
+        try { if (await addSale(String(p.barcode))) { add.textContent = 'Added ✓'; setTimeout(() => { add.textContent = '+ Add to sale'; }, 1200); } }
+        catch (e) { say(e.message, 'err'); }
+        add.disabled = false;
+      };
+      const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button'; cb.onclick = () => copyText(String(p.barcode), cb);
+      acts.append(add, cb);
+      it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), acts);
+      box.appendChild(it);
+    });
+  }
+  async function submitSalesInput() {
+    const v = $('sq').value.trim(); if (!v) return;
+    clearTimeout(sTimer);
+    if (/^\d+$/.test(v)) {
+      $('sq').value = ''; $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = '';
+      try { await addSale(v); } catch (e) { say(e.message, 'err'); }
+    } else runSalesSearch();
+  }
+  $('sq').addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(runSalesSearch, 350); });
+  $('sq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitSalesInput(); } });
+  $('sGo').addEventListener('click', submitSalesInput);
+
+  /* ---------- Product history ---------- */
+  async function loadHistory() {
+    if (!histData) {
+      $('hList').textContent = 'Loading…';
+      try { histData = await api({ action: 'history' }); }
+      catch (e) { $('hList').textContent = ''; say(e.message, 'err'); return; }
+    }
+    renderHistory();
+  }
+  function renderHistory() {
+    const groups = new Map();
+    const add = (p, kind) => {
+      const key = low(p.name).trim();
+      const g = groups.get(key) || { name: p.name, cur: [], old: [] };
+      (kind === 'cur' ? g.cur : g.old).push(p); groups.set(key, g);
+    };
+    histData.products.forEach(p => add(p, 'cur'));
+    histData.history.forEach(h => add(h, 'old'));
+    const q = low($('hq').value).trim();
+    const list = [...groups.values()].filter(g => g.cur.length + g.old.length > 1)
+      .filter(g => !q || low(g.name + ' ' + g.cur.concat(g.old).map(p => [p.barcode, p.supplier, p.category, p.brand].join(' ')).join(' ')).includes(q))
+      .sort(byName);
+    const box = $('hList'); box.textContent = '';
+    if (!list.length) { box.appendChild(el('p', q ? 'No matches.' : 'Nothing yet. A product shows here after you buy it from a different supplier.', 'hint')); return; }
+    list.forEach(g => {
+      const wrap = el('div', undefined, 'panel group');
+      wrap.append(el('strong', g.name));
+      g.cur.forEach(p => wrap.append(entryCard(p, 'Current', true)));
+      g.old.slice().reverse().forEach(p => wrap.append(entryCard(p, 'Replaced ' + (p.logged || '') + (p.replaced_by ? ' by ' + p.replaced_by : ''), false)));
+      box.appendChild(wrap);
+    });
+  }
+  function entryCard(p, tag, cur) {
+    const c = el('div', undefined, 'entry' + (cur ? ' cur' : '')), top = el('div', undefined, 'top');
+    top.append(el('strong', p.supplier || 'No supplier'), el('span', tag, 'tag'));
+    c.append(top,
+      el('div', dash(fmt(p.purchase_price) ? 'Bought at ' + fmt(p.purchase_price) + '/pc' : 'No purchase price', fmt(p.sell_price) && 'Sell ' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ' + fmt(p.wholesale_price)), 'meta'),
+      el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.brand), 'meta'));
+    return c;
+  }
+  $('hq').addEventListener('input', () => { if (histData) renderHistory(); });
+
+  /* ---------- Wanted (checklist) ---------- */
   $('wForm').addEventListener('submit', async ev => {
     ev.preventDefault();
     const d = { action: 'wantedAdd' };
-    ['name','brand','size','category','source'].forEach(k => { d[k] = $('w_' + k).value.trim(); });
+    ['name', 'brand', 'size', 'category', 'source'].forEach(k => { d[k] = $('w_' + k).value.trim(); });
     if (!d.name) { say('Item name is required.', 'err'); return; }
     $('wSave').disabled = true;
     try {
-      await api(d);
-      say('Added: ' + d.name, 'ok');
-      ['name','brand','size','category','source'].forEach(k => { $('w_' + k).value = ''; });
+      await api(d); say('Added: ' + d.name, 'ok');
+      ['name', 'brand', 'size', 'category', 'source'].forEach(k => { $('w_' + k).value = ''; });
       loadWanted();
     } catch (e) { say(e.message, 'err'); }
     $('wSave').disabled = false;
   });
+  async function loadWanted() {
+    $('wList').textContent = 'Loading…';
+    try { wanted = (await api({ action: 'wantedList' })).items; renderWanted(); }
+    catch (e) { $('wList').textContent = ''; say(e.message, 'err'); }
+  }
+  function renderWanted() {
+    const q = low($('wq').value).trim();
+    const list = wanted.filter(w => !q || low([w.name, w.brand, w.size, w.category, w.source].join(' ')).includes(q))
+      .sort((a, b) => (a.done - b.done)); // not done first; newest first is kept within each group
+    const box = $('wList'); box.textContent = '';
+    if (!list.length) { box.appendChild(el('p', q ? 'No matches.' : 'Nothing on the list yet.', 'hint')); return; }
+    list.forEach(w => box.appendChild(wantedItem(w)));
+  }
   function wantedItem(w) {
-    const it = el('div', undefined, 'item');
+    const it = el('div', undefined, 'item' + (w.done ? ' done' : '')), row = el('div', undefined, 'wrow');
+    const cb = el('input', undefined, 'chk'); cb.type = 'checkbox'; cb.checked = w.done; cb.setAttribute('aria-label', 'Done: ' + w.name);
+    cb.onchange = async () => {
+      cb.disabled = true;
+      try { await api({ action: 'wantedDone', row: w.row, name: w.name, done: cb.checked }); w.done = cb.checked; renderWanted(); }
+      catch (e) { say(e.message, 'err'); cb.checked = w.done; cb.disabled = false; }
+    };
+    const body = el('div', undefined, 'body');
     const acts = el('div', undefined, 'acts');
     const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
     const rm = el('button', 'Remove', 'mini del'); rm.type = 'button';
@@ -530,41 +721,33 @@
       catch (e) { say(e.message, 'err'); rm.disabled = false; }
     };
     acts.append(eb, rm);
-    it.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'), acts);
+    body.append(el('strong', w.name), el('div', dash(w.brand, w.size, w.category, w.source), 'meta'),
+                w.added ? el('div', 'Added ' + w.added, 'meta') : el('span'), acts);
+    row.append(cb, body); it.append(row);
     return it;
   }
   function editWantedItem(it, w) {
-    it.textContent = '';
+    it.className = 'item'; it.textContent = '';
     const f = el('div', undefined, 'edit');
-    const fields = {};
-    [['name', 'Item name'], ['brand', 'Brand'], ['size', 'Size'], ['category', 'Category'], ['source', 'Source']].forEach(([k, label]) => {
-      const inp = el('input'); inp.value = w[k] || ''; inp.placeholder = label; inp.setAttribute('aria-label', label);
-      fields[k] = inp; f.append(inp);
-    });
+    const defs = [['name', 'Item name (required)'], ['brand', 'Brand'], ['size', 'Size'], ['category', 'Category'], ['source', 'Source']];
+    const inp = {};
+    defs.forEach(([k, label]) => { const x = labeled(label, w[k]); inp[k] = x.inp; f.append(x.wrap); });
     const acts = el('div', undefined, 'acts');
-    const sv = el('button', 'Save', 'mini'); sv.type = 'button';
+    const sv = el('button', 'Save', 'mini go'); sv.type = 'button';
     const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
     cx.onclick = () => it.replaceWith(wantedItem(w));
     sv.onclick = async () => {
-      if (!fields.name.value.trim()) { say('Item name is required.', 'err'); return; }
+      if (!inp.name.value.trim()) { say('Item name is required.', 'err'); return; }
       sv.disabled = true;
       try {
-        await api({ action: 'wantedEdit', row: w.row, orig: w.name, name: fields.name.value.trim(), brand: fields.brand.value.trim(),
-                    size: fields.size.value.trim(), category: fields.category.value.trim(), source: fields.source.value.trim() });
+        await api({ action: 'wantedEdit', row: w.row, orig: w.name, name: inp.name.value.trim(), brand: inp.brand.value.trim(),
+                    size: inp.size.value.trim(), category: inp.category.value.trim(), source: inp.source.value.trim() });
         say('Item updated.', 'ok'); loadWanted();
       } catch (e) { say(e.message, 'err'); sv.disabled = false; }
     };
     acts.append(sv, cx); f.append(acts); it.append(f);
   }
-  async function loadWanted() {
-    $('wList').textContent = 'Loading…';
-    try {
-      const r = await api({ action: 'wantedList' });
-      const box = $('wList'); box.textContent = '';
-      if (!r.items.length) { box.appendChild(el('p', 'Nothing on the list yet.', 'hint')); return; }
-      r.items.forEach(w => box.appendChild(wantedItem(w)));
-    } catch (e) { $('wList').textContent = ''; say(e.message, 'err'); }
-  }
+  $('wq').addEventListener('input', renderWanted);
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -579,7 +762,7 @@
     catch (e) { say('Could not connect: ' + e.message, 'err'); }
   });
   if (!store.get('apiUrl')) $('settings').open = true;
-  setMode('stock');
+  setMode('sales');
 })();
 </script>
 </body>
