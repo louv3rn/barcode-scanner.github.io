@@ -67,6 +67,13 @@
   .dates { flex: 0 0 auto; max-width: 118px; text-align: right; font-size: .78rem; color: var(--muted); line-height: 1.3; }
   .dates div { margin-bottom: 6px; }
   .dates b { display: block; font-weight: 600; }
+  select { font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+  .step { width: 46px; height: 46px; font: inherit; font-size: 1.5rem; font-weight: 700; line-height: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0; }
+  .qrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .qrow input { width: 76px; text-align: center; padding: 10px 6px; }
+  .qrow .eq { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sale-panel { margin-top: 10px; }
+  .ghead { font-size: .8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 14px 0 0; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
   .item.open { background: rgba(127,127,127,.07); margin: 0 -8px; padding: 10px 8px; border-radius: 10px; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; margin-top: 8px; }
   .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px; border-radius: 9px; }
@@ -195,7 +202,14 @@
       </div>
       <div class="row"><button type="submit" class="main" id="wSave">Add to wanted list</button></div>
     </form>
-    <input type="search" id="wq" placeholder="Search wanted items" autocomplete="off" autocapitalize="off" style="margin-top:12px">
+    <div class="row" style="margin-top:12px">
+      <input type="search" id="wq" placeholder="Search wanted items" autocomplete="off" autocapitalize="off">
+      <select id="wSort" aria-label="Sort by" style="flex:0 0 auto;max-width:42%">
+        <option value="new">Newest</option>
+        <option value="category">Category</option>
+        <option value="supplier">Supplier</option>
+      </select>
+    </div>
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="wList"></div></div>
   </section>
 
@@ -455,11 +469,15 @@
     it.tabIndex = 0; it.setAttribute('role', 'button');
     const top = el('div', undefined, 'top');
     top.append(el('strong', p.name, 'big'), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : '', 'price'));
-    it.append(top,
-      el('div', dash('Barcode ' + p.barcode, p.net_weight, fmt(p.wholesale_price) && 'Wholesale ₱' + fmt(p.wholesale_price), p.category, p.supplier), 'meta'));
+    const line = el('div', undefined, 'top');
+    const meta = el('div', dash('Barcode ' + p.barcode, p.net_weight, fmt(p.wholesale_price) && 'Wholesale ₱' + fmt(p.wholesale_price), p.category, p.supplier), 'meta');
+    const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button'; cb.style.alignSelf = 'flex-start'; cb.style.flex = '0 0 auto';
+    cb.addEventListener('click', e => { e.stopPropagation(); copyText(String(p.barcode), cb); });
+    line.append(meta, cb);
+    it.append(top, line);
     const open = () => editProductItem(it, p);
     it.addEventListener('click', open);
-    it.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+    it.addEventListener('keydown', e => { if (e.target === it && e.key === 'Enter') open(); });
     return it;
   }
   function editProductItem(it, p) {
@@ -467,7 +485,9 @@
     fresh.className = 'item'; fresh.removeAttribute('role'); fresh.removeAttribute('tabindex');
     it.replaceWith(fresh); it = fresh;
     const f = el('div', undefined, 'edit');
-    f.append(el('strong', 'Barcode ' + p.barcode));
+    const bc = el('div', undefined, 'top'), bcb = el('button', 'Copy barcode', 'mini'); bcb.type = 'button';
+    bcb.onclick = () => copyText(String(p.barcode), bcb);
+    bc.append(el('strong', 'Barcode ' + p.barcode), bcb); f.append(bc);
     const defs = [['name', 'Name (required)'], ['net_weight', 'Net weight'], ['sell_price', 'Sell price/pc (required)', 1],
                   ['wholesale_price', 'Sell wholesale price', 1], ['category', 'Category'], ['supplier', 'Supplier'],
                   ['purchase_price', 'Purchase price/pc', 1], ['brand', 'Brand']];
@@ -520,12 +540,15 @@
       dayShown = r.date; daySales = r.sales; renderDay();
     } catch (e) { $('dayList').textContent = ''; say(e.message, 'err'); }
   }
+  function renderSummary() {
+    const pcs = daySales.reduce((t, s) => t + s.qty, 0), total = daySales.reduce((t, s) => t + (Number(s.total) || 0), 0);
+    $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + money(total);
+  }
   function renderDay() {
     const d = new Date(dayShown + 'T00:00:00');
     $('dayHead').textContent = isNaN(d) ? dayShown : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
     $('dayNote').hidden = (dayShown === todayStr());
-    const pcs = daySales.reduce((t, s) => t + s.qty, 0), total = daySales.reduce((t, s) => t + (Number(s.total) || 0), 0);
-    $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + money(total);
+    renderSummary();
     const box = $('dayList'); box.textContent = '';
     if (!daySales.length) { box.appendChild(el('p', 'No sales on this day.', 'hint')); return; }
     if (dayView === 'single') { daySales.forEach(s => box.appendChild(saleItem(s))); return; }
@@ -546,46 +569,49 @@
   function saleItem(s) {
     const key = s.row + '|' + s.time, open = (openKey === key);
     const it = el('div', undefined, 'item tap' + (open ? ' open' : '')), top = el('div', undefined, 'top');
-    top.append(el('strong', dash(s.name, s.size)), el('strong', money(s.total)));
-    it.append(top, el('div', dash(s.time, s.barcode, s.qty + ' × ' + money(s.price)), 'meta'));
-    it.addEventListener('click', e => { if (e.target.closest('.acts, .edit')) return; openKey = open ? '' : key; renderDay(); });
+    const totalEl = el('strong', money(s.total)), metaEl = el('div', undefined, 'meta');
+    const paintHead = () => { totalEl.textContent = money(s.total); metaEl.textContent = dash(s.time, s.barcode, s.qty + ' × ' + money(s.price)); };
+    paintHead();
+    top.append(el('strong', dash(s.name, s.size)), totalEl);
+    it.append(top, metaEl);
+    it.addEventListener('click', e => { if (e.target.closest('.sale-panel')) return; openKey = open ? '' : key; renderDay(); });
     if (!open) return it;
 
     const keys = () => ({ row: s.row, barcode: s.barcode, time: s.time, date: dayShown });
-    const acts = el('div', undefined, 'acts');
+    const panel = el('div', undefined, 'sale-panel');
+
+    // Quantity:  [-]  [ 3 ]  [+]   = total   (saves by itself a moment after you stop tapping)
+    const qrow = el('div', undefined, 'qrow');
+    const minus = el('button', '−', 'step'); minus.type = 'button'; minus.setAttribute('aria-label', 'One less');
+    const plus = el('button', '+', 'step'); plus.type = 'button'; plus.setAttribute('aria-label', 'One more');
+    const qi = el('input'); qi.type = 'number'; qi.min = '1'; qi.step = '1'; qi.inputMode = 'numeric'; qi.value = s.qty; qi.setAttribute('aria-label', 'Quantity');
+    const eq = el('span', '= ' + money(s.total), 'eq');
     const ql = el('label', 'Qty'); ql.style.margin = '0';
-    const qi = el('input', undefined, 'qty'); qi.type = 'number'; qi.min = '1'; qi.step = '1'; qi.inputMode = 'numeric'; qi.value = s.qty;
-    qi.setAttribute('aria-label', 'Quantity');
-    qi.addEventListener('change', async () => {
-      const q = Math.max(1, Math.floor(Number(qi.value) || 1)); qi.value = q;
+    qrow.append(ql, minus, qi, plus, eq);
+    let qTimer = null;
+    const readQty = () => Math.max(1, Math.floor(Number(qi.value) || 1));
+    const saveQty = async () => {
+      const q = readQty(); qi.value = q;
       if (q === s.qty) return;
       try {
         const r = await api(Object.assign({ action: 'qty', qty: q }, keys()));
-        s.qty = r.qty; s.total = r.total; say('Quantity updated: ' + s.name + ' × ' + s.qty + ' = ' + money(s.total), 'ok'); renderDay();
+        s.qty = r.qty; s.total = r.total; paintHead(); eq.textContent = '= ' + money(s.total); renderSummary();
+        say('Quantity updated: ' + s.name + ' × ' + s.qty + ' = ' + money(s.total), 'ok');
       } catch (e) { say(e.message, 'err'); qi.value = s.qty; }
-    });
-    const eb = el('button', 'Edit', 'mini'); eb.type = 'button';
-    const db = el('button', 'Delete', 'mini del'); db.type = 'button';
-    eb.onclick = () => editSaleItem(it, s, keys);
-    db.onclick = async () => {
-      if (!confirm('Delete this sale?\n' + s.name + ' × ' + s.qty + ' at ' + s.time)) return;
-      db.disabled = true;
-      try { await api(Object.assign({ action: 'delete' }, keys())); openKey = ''; say('Sale deleted.', 'ok'); loadDay(); }
-      catch (e) { say(e.message, 'err'); db.disabled = false; }
     };
-    acts.append(ql, qi, eb, db);
-    it.append(acts);
-    return it;
-  }
-  function editSaleItem(it, s, keys) {
-    it.textContent = '';
+    const bump = d => { qi.value = Math.max(1, readQty() + d); eq.textContent = '= ' + money((Number(s.price) || 0) * readQty()); clearTimeout(qTimer); qTimer = setTimeout(saveQty, 600); };
+    minus.onclick = () => bump(-1); plus.onclick = () => bump(1);
+    qi.addEventListener('change', () => { clearTimeout(qTimer); eq.textContent = '= ' + money((Number(s.price) || 0) * readQty()); saveQty(); });
+
+    // Name, size, price: edit and press Save changes
     const f = el('div', undefined, 'edit');
     const n = labeled('Name', s.name), z = labeled('Size', s.size), pr = labeled('Price each', s.price, { numeric: true });
-    f.append(n.wrap, z.wrap, pr.wrap);
+    const g2 = el('div', undefined, 'grid2'); g2.append(z.wrap, pr.wrap);
+    f.append(n.wrap, g2);
+
     const acts = el('div', undefined, 'acts');
-    const sv = el('button', 'Save', 'mini go'); sv.type = 'button';
-    const cx = el('button', 'Cancel', 'mini'); cx.type = 'button';
-    cx.onclick = () => it.replaceWith(saleItem(s));
+    const sv = el('button', 'Save changes', 'mini go'); sv.type = 'button';
+    const db = el('button', 'Delete', 'mini del'); db.type = 'button';
     sv.onclick = async () => {
       if (!n.inp.value.trim() || !pr.inp.value.trim()) { say('Name and price are required.', 'err'); return; }
       sv.disabled = true;
@@ -595,7 +621,16 @@
         say('Sale updated.', 'ok'); renderDay();
       } catch (e) { say(e.message, 'err'); sv.disabled = false; }
     };
-    acts.append(sv, cx); f.append(acts); it.append(f);
+    db.onclick = async () => {
+      if (!confirm('Delete this sale?\n' + s.name + ' × ' + s.qty + ' at ' + s.time)) return;
+      db.disabled = true;
+      try { await api(Object.assign({ action: 'delete' }, keys())); openKey = ''; say('Sale deleted.', 'ok'); loadDay(); }
+      catch (e) { say(e.message, 'err'); db.disabled = false; }
+    };
+    acts.append(sv, db);
+    panel.append(qrow, f, acts);
+    it.append(panel);
+    return it;
   }
   $('dayPick').addEventListener('change', () => { pickerAuto = ($('dayPick').value === todayStr()); loadDay(); });
   // Left the app open overnight? Come back and the date jumps to the new today (unless you picked another day on purpose).
@@ -719,12 +754,25 @@
     catch (e) { $('wList').textContent = ''; say(e.message, 'err'); }
   }
   function renderWanted() {
-    const q = low($('wq').value).trim();
+    const q = low($('wq').value).trim(), by = $('wSort').value;
     const list = wanted.filter(w => !q || low([w.name, w.brand, w.size, w.category, w.source].join(' ')).includes(q))
       .sort((a, b) => (a.done - b.done)); // not done first; newest first is kept within each group
     const box = $('wList'); box.textContent = '';
     if (!list.length) { box.appendChild(el('p', q ? 'No matches.' : 'Nothing on the list yet.', 'hint')); return; }
-    list.forEach(w => box.appendChild(wantedItem(w)));
+    if (by === 'new') { list.forEach(w => box.appendChild(wantedItem(w))); return; }
+
+    // Sorted by category or supplier: grouped under a small heading, A to Z, "none" last
+    const field = (by === 'category') ? 'category' : 'source', none = (by === 'category') ? 'No category' : 'No supplier';
+    const groups = new Map();
+    list.forEach(w => {
+      const label = String(w[field] || '').trim(), key = low(label);
+      const g = groups.get(key) || { label: label || none, items: [] };
+      g.items.push(w); groups.set(key, g);
+    });
+    [...groups.entries()].sort(([ka], [kb]) => (ka === '') - (kb === '') || ka.localeCompare(kb)).forEach(([, g]) => {
+      box.appendChild(el('div', g.label + ' (' + g.items.length + ')', 'ghead'));
+      g.items.forEach(w => box.appendChild(wantedItem(w)));
+    });
   }
   function fmtStamp(str) {
     const d = new Date(String(str).replace(' ', 'T'));
@@ -786,6 +834,8 @@
     acts.append(sv, cx); f.append(acts); it.append(f);
   }
   $('wq').addEventListener('input', renderWanted);
+  $('wSort').value = store.get('wSort') || 'new';
+  $('wSort').addEventListener('change', () => { store.set('wSort', $('wSort').value); renderWanted(); });
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
