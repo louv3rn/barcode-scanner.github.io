@@ -236,6 +236,7 @@
   function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
   function money(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
   function fmt(v) { return (v === '' || v === null || v === undefined) ? '' : money(v); }
+  const peso = n => '₱' + money(n);
   const dash = (...a) => a.filter(x => x !== '' && x !== undefined && x !== null && x !== false).join(' · ');
   const low = v => String(v === undefined || v === null ? '' : v).toLowerCase();
   const byName = (a, b) => low(a.name).localeCompare(low(b.name));
@@ -527,7 +528,7 @@
       return false;
     }
     $('notFound').hidden = true;
-    say('Sold: ' + dash(r.product.name, r.product.net_weight, fmt(r.product.sell_price)) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
+    say('Sold: ' + dash(r.product.name, r.product.net_weight, (fmt(r.product.sell_price) ? '₱' + fmt(r.product.sell_price) : '')) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
     if (dayShown === r.date) { daySales.unshift(r.sale); renderDay(); }
     else { $('dayPick').value = r.date; pickerAuto = (r.date === todayStr()); await loadDay(); }
     return true;
@@ -542,7 +543,7 @@
   }
   function renderSummary() {
     const pcs = daySales.reduce((t, s) => t + s.qty, 0), total = daySales.reduce((t, s) => t + (Number(s.total) || 0), 0);
-    $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + money(total);
+    $('daySummary').textContent = pcs + ' pcs sold · ' + daySales.length + ' entries · total ' + peso(total);
   }
   function renderDay() {
     const d = new Date(dayShown + 'T00:00:00');
@@ -561,7 +562,7 @@
     [...map.values()].sort((a, b) => b.qty - a.qty || byName(a, b)).forEach(g => {
       const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
       top.append(el('strong', dash(g.name, g.size)), el('strong', '× ' + g.qty));
-      it.append(top, el('div', 'Total ' + money(g.total) + ' · ' + g.n + (g.n === 1 ? ' entry' : ' entries'), 'meta'));
+      it.append(top, el('div', 'Total ' + peso(g.total) + ' · ' + g.n + (g.n === 1 ? ' entry' : ' entries'), 'meta'));
       box.appendChild(it);
     });
   }
@@ -569,8 +570,8 @@
   function saleItem(s) {
     const key = s.row + '|' + s.time, open = (openKey === key);
     const it = el('div', undefined, 'item tap' + (open ? ' open' : '')), top = el('div', undefined, 'top');
-    const totalEl = el('strong', money(s.total)), metaEl = el('div', undefined, 'meta');
-    const paintHead = () => { totalEl.textContent = money(s.total); metaEl.textContent = dash(s.time, s.barcode, s.qty + ' × ' + money(s.price)); };
+    const totalEl = el('strong', peso(s.total)), metaEl = el('div', undefined, 'meta');
+    const paintHead = () => { totalEl.textContent = peso(s.total); metaEl.textContent = dash(s.time, s.barcode, s.qty + ' × ' + peso(s.price)); };
     paintHead();
     top.append(el('strong', dash(s.name, s.size)), totalEl);
     it.append(top, metaEl);
@@ -585,7 +586,7 @@
     const minus = el('button', '−', 'step'); minus.type = 'button'; minus.setAttribute('aria-label', 'One less');
     const plus = el('button', '+', 'step'); plus.type = 'button'; plus.setAttribute('aria-label', 'One more');
     const qi = el('input'); qi.type = 'number'; qi.min = '1'; qi.step = '1'; qi.inputMode = 'numeric'; qi.value = s.qty; qi.setAttribute('aria-label', 'Quantity');
-    const eq = el('span', '= ' + money(s.total), 'eq');
+    const eq = el('span', '= ' + peso(s.total), 'eq');
     const ql = el('label', 'Qty'); ql.style.margin = '0';
     qrow.append(ql, minus, qi, plus, eq);
     let qTimer = null;
@@ -595,13 +596,13 @@
       if (q === s.qty) return;
       try {
         const r = await api(Object.assign({ action: 'qty', qty: q }, keys()));
-        s.qty = r.qty; s.total = r.total; paintHead(); eq.textContent = '= ' + money(s.total); renderSummary();
-        say('Quantity updated: ' + s.name + ' × ' + s.qty + ' = ' + money(s.total), 'ok');
+        s.qty = r.qty; s.total = r.total; paintHead(); eq.textContent = '= ' + peso(s.total); renderSummary();
+        say('Quantity updated: ' + s.name + ' × ' + s.qty + ' = ' + peso(s.total), 'ok');
       } catch (e) { say(e.message, 'err'); qi.value = s.qty; }
     };
-    const bump = d => { qi.value = Math.max(1, readQty() + d); eq.textContent = '= ' + money((Number(s.price) || 0) * readQty()); clearTimeout(qTimer); qTimer = setTimeout(saveQty, 600); };
+    const bump = d => { qi.value = Math.max(1, readQty() + d); eq.textContent = '= ' + peso((Number(s.price) || 0) * readQty()); clearTimeout(qTimer); qTimer = setTimeout(saveQty, 600); };
     minus.onclick = () => bump(-1); plus.onclick = () => bump(1);
-    qi.addEventListener('change', () => { clearTimeout(qTimer); eq.textContent = '= ' + money((Number(s.price) || 0) * readQty()); saveQty(); });
+    qi.addEventListener('change', () => { clearTimeout(qTimer); eq.textContent = '= ' + peso((Number(s.price) || 0) * readQty()); saveQty(); });
 
     // Name, size, price: edit and press Save changes
     const f = el('div', undefined, 'edit');
@@ -618,7 +619,7 @@
       try {
         const r = await api(Object.assign({ action: 'edit', name: n.inp.value.trim(), size: z.inp.value.trim(), price: pr.inp.value.trim() }, keys()));
         s.name = n.inp.value.trim(); s.size = z.inp.value.trim(); s.price = pr.inp.value.trim(); s.total = r.total;
-        say('Sale updated.', 'ok'); renderDay();
+        openKey = ''; say('Sale updated.', 'ok'); renderDay();
       } catch (e) { say(e.message, 'err'); sv.disabled = false; }
     };
     db.onclick = async () => {
@@ -665,16 +666,17 @@
       : (r.partial ? 'No full match. Showing close results (' + r.results.length + ').' : r.results.length + ' found');
     r.results.forEach(p => {
       const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
-      top.append(el('strong', p.name), el('span', fmt(p.sell_price)));
+      top.append(el('strong', p.name), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : ''));
       const acts = el('div', undefined, 'acts');
       const add = el('button', '+ Add to sale', 'mini go'); add.type = 'button';
       add.onclick = async () => {
         add.disabled = true;
-        try { if (await addSale(String(p.barcode))) { add.textContent = 'Added ✓'; setTimeout(() => { add.textContent = '+ Add to sale'; }, 1200); } }
+        try { if (await addSale(String(p.barcode))) { $('sq').value = ''; clearSalesResults(); return; } }
         catch (e) { say(e.message, 'err'); }
         add.disabled = false;
       };
-      const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button'; cb.onclick = () => copyText(String(p.barcode), cb);
+      const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button';
+      cb.onclick = () => { copyText(String(p.barcode), cb); say('Copied barcode ' + p.barcode, 'ok'); $('sq').value = ''; clearSalesResults(); };
       acts.append(add, cb);
       it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), acts);
       box.appendChild(it);
