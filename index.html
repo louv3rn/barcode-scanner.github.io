@@ -514,9 +514,10 @@
   $('mq').addEventListener('input', () => { if (products) renderProducts(); });
 
   /* ---------- Sales today ---------- */
-  async function addSale(barcode) {
+  async function addSale(barcode, qty) {
+    qty = Math.max(1, Math.floor(Number(qty) || 1));
     say('Recording ' + barcode + '…');
-    const r = await api({ action: 'sell', barcode: barcode, qty: 1, date: $('dayPick').value });
+    const r = await api({ action: 'sell', barcode: barcode, qty: qty, date: $('dayPick').value });
     if (!r.found) {
       say('Not in your product list.', 'err');
       $('nfText').textContent = 'Barcode ' + barcode + ' is not in your list.';
@@ -528,7 +529,7 @@
       return false;
     }
     $('notFound').hidden = true;
-    say('Sold: ' + dash(r.product.name, r.product.net_weight, (fmt(r.product.sell_price) ? '₱' + fmt(r.product.sell_price) : '')) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
+    say('Sold: ' + dash(r.product.name, qty > 1 && '× ' + qty, r.product.net_weight, (fmt(r.product.sell_price) ? '₱' + fmt(r.product.sell_price) : '')) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
     if (dayShown === r.date) { daySales.unshift(r.sale); renderDay(); }
     else { $('dayPick').value = r.date; pickerAuto = (r.date === todayStr()); await loadDay(); }
     return true;
@@ -668,16 +669,25 @@
       const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
       top.append(el('strong', p.name), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : ''));
       const acts = el('div', undefined, 'acts');
+      const stepper = el('div', undefined, 'qrow'); stepper.style.flexWrap = 'nowrap';
+      const sm = el('button', '−', 'step'), sp = el('button', '+', 'step'), sq = el('input');
+      sm.type = 'button'; sp.type = 'button'; sm.setAttribute('aria-label', 'One less'); sp.setAttribute('aria-label', 'One more');
+      sq.type = 'number'; sq.min = '1'; sq.step = '1'; sq.inputMode = 'numeric'; sq.value = '1'; sq.setAttribute('aria-label', 'Quantity to add');
+      const rq = () => Math.max(1, Math.floor(Number(sq.value) || 1));
+      sm.onclick = () => { sq.value = Math.max(1, rq() - 1); };
+      sp.onclick = () => { sq.value = rq() + 1; };
+      sq.addEventListener('change', () => { sq.value = rq(); });
+      stepper.append(sm, sq, sp);
       const add = el('button', '+ Add to sale', 'mini go'); add.type = 'button';
       add.onclick = async () => {
         add.disabled = true;
-        try { if (await addSale(String(p.barcode))) { $('sq').value = ''; clearSalesResults(); return; } }
+        try { if (await addSale(String(p.barcode), rq())) { $('sq').value = ''; clearSalesResults(); return; } }
         catch (e) { say(e.message, 'err'); }
         add.disabled = false;
       };
       const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button';
       cb.onclick = () => { copyText(String(p.barcode), cb); say('Copied barcode ' + p.barcode, 'ok'); $('sq').value = ''; clearSalesResults(); };
-      acts.append(add, cb);
+      acts.append(stepper, add, cb);
       it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), acts);
       box.appendChild(it);
     });
@@ -730,7 +740,7 @@
     const c = el('div', undefined, 'entry' + (cur ? ' cur' : '')), top = el('div', undefined, 'top');
     top.append(el('strong', p.supplier || 'No supplier'), el('span', tag, 'tag'));
     c.append(top,
-      el('div', dash(fmt(p.purchase_price) ? 'Bought at ' + fmt(p.purchase_price) + '/pc' : 'No purchase price', fmt(p.sell_price) && 'Sell ' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ' + fmt(p.wholesale_price)), 'meta'),
+      el('div', dash(fmt(p.purchase_price) ? 'Bought at ₱' + fmt(p.purchase_price) + '/pc' : 'No purchase price', fmt(p.sell_price) && 'Sell ₱' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ₱' + fmt(p.wholesale_price)), 'meta'),
       el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.brand), 'meta'));
     return c;
   }
