@@ -41,7 +41,8 @@
   input { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
           background: var(--paper); color: var(--ink); }
   input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .grid2 > * { min-width: 0; }
   .status { margin: 10px 0; padding: 12px 14px; border-radius: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
   .status.ok { border-color: var(--sold); color: var(--sold); }
   .status.err { border-color: var(--bad); color: var(--bad); }
@@ -712,7 +713,7 @@
     const m = el('button', '−', 'step sm'), pl = el('button', '+', 'step sm'), inp = el('input');
     m.type = 'button'; pl.type = 'button'; m.setAttribute('aria-label', 'Less'); pl.setAttribute('aria-label', 'More');
     inp.type = 'number'; inp.min = String(o.min); inp.step = o.decimal ? 'any' : '1'; inp.inputMode = o.decimal ? 'decimal' : 'numeric';
-    inp.value = value; inp.setAttribute('aria-label', label); inp.style.cssText = 'width:auto;flex:1;min-width:0';
+    inp.value = value; inp.setAttribute('aria-label', label); inp.style.cssText = 'width:0;flex:1 1 0;min-width:0;padding:10px 4px;text-align:center';
     const get = () => {
       const n = (inp.value === '' || isNaN(Number(inp.value))) ? o.min : Math.max(o.min, Number(inp.value));
       return o.decimal ? Math.round(n * 100) / 100 : Math.floor(n);
