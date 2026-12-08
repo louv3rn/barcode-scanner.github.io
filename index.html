@@ -69,6 +69,7 @@
   .dates b { display: block; font-weight: 600; }
   select { font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
   .step { width: 46px; height: 46px; font: inherit; font-size: 1.5rem; font-weight: 700; line-height: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0; }
+  .step.sm { width: 40px; height: 40px; font-size: 1.3rem; border-radius: 10px; }
   .qrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .qrow input { width: 76px; text-align: center; padding: 10px 6px; }
   .qrow .eq { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -243,7 +244,7 @@
   const FIELDS = ['barcode', 'name', 'sell_price', 'net_weight', 'wholesale_price', 'purchase_price', 'category', 'brand', 'supplier'];
 
   let mode = 'sales', scanner = null, running = false, busy = false;
-  let lastCode = '', lastSeen = 0, returnTo = '', pickerAuto = true; // pickerAuto: the date box simply follows today
+  let lastCode = '', lastSeen = 0, returnTo = '', nextCode = '', pickerAuto = true; // pickerAuto: the date box simply follows today
   let products = null, daySales = [], dayShown = '', dayView = 'single', wanted = [], histData = null;
   const GAP = 1500; // the same barcode must leave the camera this long before it counts again
 
@@ -349,10 +350,19 @@
     hideForm(); $('notFound').hidden = true; say('');
     if (!scanning) stopCam(); else resumeScan();
     if (m === 'products') loadProducts();
-    if (m === 'sales') { if (!$('dayPick').value || pickerAuto) { $('dayPick').value = todayStr(); pickerAuto = true; } loadDay(); }
+    if (m === 'purchase') refreshNextCode();
+    if (m === 'sales') { if (!$('dayPick').value || pickerAuto) { $('dayPick').value = todayStr(); pickerAuto = true; } loadDay(); if (!nextCode) refreshNextCode(); }
     if (m === 'history') loadHistory();
     if (m === 'wanted') loadWanted();
   }
+  // Next free number for products that have no real barcode (e.g. 084 after 083)
+  async function refreshNextCode() {
+    const old = nextCode;
+    try { nextCode = (await api({ action: 'nextcode' })).code; } catch (e) { return; }
+    const box = $('manualCode');
+    if (mode === 'purchase' && (!box.value.trim() || box.value.trim() === old)) box.value = nextCode;
+  }
+  function fillManualBox() { if (mode === 'purchase' && nextCode && !$('manualCode').value.trim()) $('manualCode').value = nextCode; }
   function todayStr() { return new Date().toLocaleDateString('en-CA'); }
 
   /* ---------- Camera ---------- */
@@ -420,7 +430,7 @@
     $('f_supplier').placeholder = data.supplier ? 'Current: ' + data.supplier + ' (blank = keep)' : 'Supplier';
     $('pNote').textContent = exists
       ? 'Already in your list. Change what is different. A new supplier moves the current entry to Product History; leave supplier blank to keep it.'
-      : (returnTo ? 'New item. After saving, the sale will be recorded.' : 'New item.');
+      : 'New item.' + (data.barcode && data.barcode === nextCode ? ' Barcode ' + nextCode + ' is the next free number. Change it if the product has its own barcode.' : '') + (returnTo ? ' After saving, the sale will be recorded.' : '');
     if (!data.name) $('f_name').focus();
   }
   function hideForm() { $('form').hidden = true; }
@@ -434,6 +444,7 @@
     try {
       const r = await api(d);
       products = null; histData = null;
+      if (r.action === 'added') { $('manualCode').value = ''; nextCode = ''; refreshNextCode(); } else fillManualBox();
       let msg = r.action === 'added' ? 'Added to main list: ' + d.name
         : r.action === 'supplier_changed' ? 'New supplier saved for ' + d.name + '. Previous entry' + (r.previous_supplier ? ' (' + r.previous_supplier + ')' : '') + ' moved to Product History.'
         : 'Updated: ' + d.name;
@@ -446,7 +457,7 @@
     } catch (e) { say(e.message, 'err'); }
     $('saveBtn').disabled = false;
   });
-  $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); returnTo = ''; busy = false; resumeScan(); });
+  $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); returnTo = ''; busy = false; resumeScan(); fillManualBox(); });
 
   /* ---------- Main product list ---------- */
   async function loadProducts() {
@@ -514,13 +525,16 @@
   $('mq').addEventListener('input', () => { if (products) renderProducts(); });
 
   /* ---------- Sales today ---------- */
-  async function addSale(barcode, qty) {
+  async function addSale(barcode, qty, price) {
     qty = Math.max(1, Math.floor(Number(qty) || 1));
     say('Recording ' + barcode + '…');
-    const r = await api({ action: 'sell', barcode: barcode, qty: qty, date: $('dayPick').value });
+    const params = { action: 'sell', barcode: barcode, qty: qty, date: $('dayPick').value };
+    if (price !== undefined) params.price = price;
+    const r = await api(params);
     if (!r.found) {
       say('Not in your product list.', 'err');
       $('nfText').textContent = 'Barcode ' + barcode + ' is not in your list.';
+      $('nfBtn').textContent = 'Add it in Purchase';
       $('nfBtn').onclick = () => {
         returnTo = barcode; setMode('purchase'); showForm({ barcode: barcode }, false);
         say('Add the product. The sale is recorded when you save.', 'info');
@@ -529,7 +543,7 @@
       return false;
     }
     $('notFound').hidden = true;
-    say('Sold: ' + dash(r.product.name, qty > 1 && '× ' + qty, r.product.net_weight, (fmt(r.product.sell_price) ? '₱' + fmt(r.product.sell_price) : '')) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
+    say('Sold: ' + dash(r.product.name, qty > 1 && '× ' + qty, r.product.net_weight, (fmt(r.sale.price) ? '₱' + fmt(r.sale.price) : '')) + (r.date !== todayStr() ? ' (recorded on ' + r.date + ')' : ''), 'ok');
     if (dayShown === r.date) { daySales.unshift(r.sale); renderDay(); }
     else { $('dayPick').value = r.date; pickerAuto = (r.date === todayStr()); await loadDay(); }
     return true;
@@ -649,7 +663,7 @@
 
   // Search box: digits only = a barcode (recorded as sold), anything else = search by name etc.
   let sTimer = null, sSeq = 0;
-  function clearSalesResults() { sSeq++; $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = ''; }
+  function clearSalesResults() { sSeq++; $('sResults').textContent = ''; $('sBox').hidden = true; $('sInfo').textContent = ''; $('notFound').hidden = true; }
   async function runSalesSearch() {
     const q = $('sq').value.trim();
     if (!q || /^\d+$/.test(q)) { clearSalesResults(); return; }
@@ -665,32 +679,62 @@
     $('sBox').hidden = r.results.length === 0;
     $('sInfo').textContent = r.results.length === 0 ? 'No matches.'
       : (r.partial ? 'No full match. Showing close results (' + r.results.length + ').' : r.results.length + ' found');
+    if (r.results.length === 0) showNoMatch($('sq').value.trim());
+    else $('notFound').hidden = true;
     r.results.forEach(p => {
       const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
       top.append(el('strong', p.name), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : ''));
+      const grid = el('div', undefined, 'grid2'); grid.style.marginTop = '8px';
+      const price = stepBox('Price ₱', Number(p.sell_price) || 0, { min: 0, decimal: true });
+      const qty = stepBox('Quantity', 1, { min: 1 });
+      grid.append(price.wrap, qty.wrap);
       const acts = el('div', undefined, 'acts');
-      const stepper = el('div', undefined, 'qrow'); stepper.style.flexWrap = 'nowrap';
-      const sm = el('button', '−', 'step'), sp = el('button', '+', 'step'), sq = el('input');
-      sm.type = 'button'; sp.type = 'button'; sm.setAttribute('aria-label', 'One less'); sp.setAttribute('aria-label', 'One more');
-      sq.type = 'number'; sq.min = '1'; sq.step = '1'; sq.inputMode = 'numeric'; sq.value = '1'; sq.setAttribute('aria-label', 'Quantity to add');
-      const rq = () => Math.max(1, Math.floor(Number(sq.value) || 1));
-      sm.onclick = () => { sq.value = Math.max(1, rq() - 1); };
-      sp.onclick = () => { sq.value = rq() + 1; };
-      sq.addEventListener('change', () => { sq.value = rq(); });
-      stepper.append(sm, sq, sp);
       const add = el('button', '+ Add to sale', 'mini go'); add.type = 'button';
       add.onclick = async () => {
         add.disabled = true;
-        try { if (await addSale(String(p.barcode), rq())) { $('sq').value = ''; clearSalesResults(); return; } }
+        try { if (await addSale(String(p.barcode), qty.get(), price.get())) { $('sq').value = ''; clearSalesResults(); return; } }
         catch (e) { say(e.message, 'err'); }
         add.disabled = false;
       };
       const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button';
       cb.onclick = () => { copyText(String(p.barcode), cb); say('Copied barcode ' + p.barcode, 'ok'); $('sq').value = ''; clearSalesResults(); };
-      acts.append(stepper, add, cb);
-      it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), acts);
+      acts.append(add, cb);
+      it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), grid, acts);
       box.appendChild(it);
     });
+  }
+
+  // A  [-] [ value ] [+]  control with a small label above it
+  function stepBox(label, value, o) {
+    const wrap = el('div'), lab = el('div', label);
+    lab.style.cssText = 'font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:3px';
+    const row = el('div', undefined, 'qrow'); row.style.cssText = 'flex-wrap:nowrap;gap:6px';
+    const m = el('button', '−', 'step sm'), pl = el('button', '+', 'step sm'), inp = el('input');
+    m.type = 'button'; pl.type = 'button'; m.setAttribute('aria-label', 'Less'); pl.setAttribute('aria-label', 'More');
+    inp.type = 'number'; inp.min = String(o.min); inp.step = o.decimal ? 'any' : '1'; inp.inputMode = o.decimal ? 'decimal' : 'numeric';
+    inp.value = value; inp.setAttribute('aria-label', label); inp.style.cssText = 'width:auto;flex:1;min-width:0';
+    const get = () => {
+      const n = (inp.value === '' || isNaN(Number(inp.value))) ? o.min : Math.max(o.min, Number(inp.value));
+      return o.decimal ? Math.round(n * 100) / 100 : Math.floor(n);
+    };
+    m.onclick = () => { inp.value = Math.max(o.min, Math.round((get() - 1) * 100) / 100); };
+    pl.onclick = () => { inp.value = Math.round((get() + 1) * 100) / 100; };
+    inp.addEventListener('change', () => { inp.value = get(); });
+    row.append(m, inp, pl); wrap.append(lab, row);
+    return { wrap, get };
+  }
+
+  // Nothing matched what was typed: offer to add it as a new product with the next free number
+  function showNoMatch(q) {
+    if (!q) return;
+    $('nfText').textContent = 'Nothing named “' + q + '” in your list.';
+    $('nfBtn').textContent = 'Add it in Purchase' + (nextCode ? ' (barcode ' + nextCode + ')' : '');
+    $('nfBtn').onclick = async () => {
+      if (!nextCode) await refreshNextCode();
+      returnTo = nextCode; setMode('purchase'); showForm({ barcode: nextCode, name: q }, false);
+      say('Add the product. The sale is recorded when you save.', 'info');
+    };
+    $('notFound').hidden = false;
   }
   async function submitSalesInput() {
     const v = $('sq').value.trim(); if (!v) return;
@@ -853,6 +897,7 @@
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('camBtn').addEventListener('click', () => { unlockAudio(); running ? stopCam() : startCam(); });
   $('manualGo').addEventListener('click', () => { const v = $('manualCode').value; $('manualCode').value = ''; handleCode(v); });
+  $('manualCode').addEventListener('focus', e => setTimeout(() => e.target.select(), 0));
   $('manualCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('manualGo').click(); });
 
   $('apiUrl').value = store.get('apiUrl'); $('token').value = store.get('token');
