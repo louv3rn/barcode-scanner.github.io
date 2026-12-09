@@ -23,8 +23,8 @@
   body[data-mode="sales"] { --accent: var(--sold); }
   body[data-mode="wanted"] { --accent: var(--warn); }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 40px; }
-  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; background: var(--line); padding: 4px; border-radius: 12px; }
-  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .76rem; padding: 11px 0; border-radius: 9px; }
+  nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; background: var(--line); padding: 4px; border-radius: 12px; }
+  nav button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .68rem; padding: 11px 0; border-radius: 9px; }
   nav button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   h1 { font-size: 1.05rem; margin: 16px 0 4px; }
   p.hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
@@ -105,6 +105,7 @@
     <button role="tab" data-mode="sales" aria-selected="true">Sales</button>
     <button role="tab" data-mode="history" aria-selected="false">History</button>
     <button role="tab" data-mode="wanted" aria-selected="false">Wanted</button>
+    <button role="tab" data-mode="report" aria-selected="false">Report</button>
   </nav>
 
   <h1 id="title"></h1>
@@ -120,10 +121,16 @@
       <button type="button" id="viewGroup" aria-pressed="false">See Quantities</button>
     </div>
   </div>
-  <div class="status" id="status" hidden></div>
-  <div class="panel" id="notFound" hidden style="margin-top:0;margin-bottom:10px">
-    <div id="nfText" style="font-weight:600"></div>
-    <div class="row" style="margin-bottom:0"><button class="mini go" id="nfBtn" type="button">Add it in Purchase</button></div>
+  <div id="msgBox">
+    <div class="status" id="status" hidden></div>
+    <div class="panel" id="notFound" hidden style="margin-top:0;margin-bottom:10px">
+      <div id="nfText" style="font-weight:600"></div>
+      <div class="row" style="margin-bottom:0"><button class="mini go" id="nfBtn" type="button">Add it in Purchase</button></div>
+    </div>
+  </div>
+  <div class="panel" id="purchaseHead" hidden style="margin:0 0 10px">
+    <div class="dayhead"><strong>Purchase date</strong><input type="date" id="pDate" aria-label="Purchase date" style="width:auto;padding:8px"></div>
+    <div class="count" id="pdNote" hidden style="color:var(--warn);font-weight:600;margin:6px 0 0">Not today: new purchases are recorded on this date.</div>
   </div>
 
   <!-- Purchase + Sales: scanner -->
@@ -165,7 +172,16 @@
 
   <!-- Products (main list) -->
   <section id="productsPanel" hidden>
-    <input type="search" id="mq" placeholder="Search the list" autocomplete="off" autocapitalize="off">
+    <div class="row" style="margin-top:0">
+      <input type="search" id="mq" placeholder="Search the list" autocomplete="off" autocapitalize="off">
+      <select id="mSort" aria-label="Sort by" style="flex:0 0 auto;max-width:42%">
+        <option value="az">A–Z</option>
+        <option value="category">Category</option>
+        <option value="recent">Recent</option>
+        <option value="supplier">Supplier</option>
+        <option value="barcode">Barcode</option>
+      </select>
+    </div>
     <div class="count" id="mCount"></div>
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="mList"></div></div>
   </section>
@@ -215,6 +231,47 @@
     <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="wList"></div></div>
   </section>
 
+  <!-- Report -->
+  <section id="reportPanel" hidden>
+    <div class="panel" style="margin-top:0">
+      <div class="grid2">
+        <div><label for="rFrom" style="margin-top:0">From</label><input type="date" id="rFrom"></div>
+        <div><label for="rTo" style="margin-top:0">To</label><input type="date" id="rTo"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="mini" type="button" data-preset="today">Today</button>
+        <button class="mini" type="button" data-preset="week">Last 7 days</button>
+        <button class="mini" type="button" data-preset="month">This month</button>
+      </div>
+      <div class="row" style="margin-bottom:0"><button class="main" id="rGo" type="button">Show report</button></div>
+    </div>
+    <div id="rOut" hidden>
+      <div class="panel">
+        <div class="count" id="rRange" style="margin:0"></div>
+        <div style="font-weight:600;margin-top:6px">Total recorded sales</div>
+        <div id="rTotal" style="font-size:2.1rem;font-weight:800;color:var(--sold);font-variant-numeric:tabular-nums"></div>
+        <div class="count" id="rSub" style="margin-top:2px"></div>
+      </div>
+      <div class="seg" role="group" aria-label="How many products">
+        <button type="button" id="rTop5" aria-pressed="true">Top 5</button>
+        <button type="button" id="rTop10" aria-pressed="false">Top 10</button>
+      </div>
+      <div class="seg" role="group" aria-label="Rank by" style="margin-top:6px">
+        <button type="button" id="rBySales" aria-pressed="true">By sales ₱</button>
+        <button type="button" id="rByQty" aria-pressed="false">By quantity</button>
+      </div>
+      <div class="panel" style="padding-top:4px;padding-bottom:4px"><div id="rList"></div></div>
+      <div class="row">
+        <button class="alt" id="rImg" type="button">Save as image</button>
+        <button class="alt" id="rTxt" type="button">Copy as text</button>
+      </div>
+      <div class="panel" id="rImgBox" hidden>
+        <p class="hint" style="margin-top:0">Press and hold the picture, then choose “Save to Photos”.</p>
+        <img id="rImgEl" alt="Sales report" style="width:100%;border-radius:10px">
+      </div>
+    </div>
+  </section>
+
   <details id="settings">
     <summary>Settings</summary>
     <div class="panel">
@@ -245,7 +302,7 @@
   const FIELDS = ['barcode', 'name', 'sell_price', 'net_weight', 'wholesale_price', 'purchase_price', 'category', 'brand', 'supplier'];
 
   let mode = 'sales', scanner = null, running = false, busy = false;
-  let lastCode = '', lastSeen = 0, returnTo = '', nextCode = '', pickerAuto = true; // pickerAuto: the date box simply follows today
+  let lastCode = '', lastSeen = 0, returnTo = '', nextCode = '', pickerAuto = true, pAuto = true; // pickerAuto: the date box simply follows today
   let products = null, daySales = [], dayShown = '', dayView = 'single', wanted = [], histData = null;
   const GAP = 1500; // the same barcode must leave the camera this long before it counts again
 
@@ -254,18 +311,33 @@
     purchase: ['Purchase list', 'Scan or type a barcode to record a purchase. It adds to or updates the main list.'],
     sales:    ['Sales today', 'Scan a barcode, type a barcode number to record a sale, or type a name to search. Tap a sold entry to change its quantity, edit or delete it.'],
     history:  ['Product history', 'Products with more than one supplier or barcode, so you can compare where to buy cheaper.'],
-    wanted:   ['Wanted items', 'Things to buy next time. Tick them off when done.']
+    wanted:   ['Wanted items', 'Things to buy next time. Tick them off when done.'],
+    report:   ['Sales report', 'Pick the dates to see the total and your top products.']
   };
 
   /* ---------- API ---------- */
+  const READS = new Set(['ping', 'products', 'lookup', 'history', 'search', 'list', 'nextcode', 'wantedList', 'report']);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function api(params) {
     const url = store.get('apiUrl'), token = store.get('token');
     if (!url) { $('settings').open = true; throw new Error('Set your web app URL in Settings first.'); }
     const q = new URLSearchParams(Object.assign({ token }, params));
-    const res = await fetch(url + '?' + q.toString());
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || 'Request failed');
-    return data;
+    const isRead = READS.has(params.action), tries = isRead ? 3 : 1;
+    for (let i = 0; i < tries; i++) {
+      try {
+        const res = await fetch(url + '?' + q.toString());
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      } catch (e) {
+        const netErr = (e instanceof TypeError) || (e instanceof SyntaxError) || /failed to fetch|load failed|network/i.test(e.message || '');
+        if (!netErr) throw e;
+        if (i < tries - 1) { await sleep(800 * (i + 1)); continue; } // reads are safe to try again
+        throw new Error(isRead
+          ? 'Could not reach Google Sheets. Check your internet and try again.'
+          : 'Could not reach Google Sheets, so this may NOT have been saved. Check the list before trying again.');
+      }
+    }
   }
 
   /* ---------- UI helpers ---------- */
@@ -346,12 +418,20 @@
     const scanning = (m === 'purchase' || m === 'sales');
     $('scanBox').hidden = !scanning;
     $('manualRow').hidden = (m !== 'purchase');
-    ['products', 'sales', 'history', 'wanted'].forEach(k => { $(k + 'Panel').hidden = (k !== m); });
+    ['products', 'sales', 'history', 'wanted', 'report'].forEach(k => { $(k + 'Panel').hidden = (k !== m); });
+    $('purchaseHead').hidden = (m !== 'purchase');
+    // In Sales the messages sit between the camera and the search box; elsewhere under the title
+    if (m === 'sales') $('salesPanel').before($('msgBox')); else $('salesHead').after($('msgBox'));
     $('salesHead').hidden = (m !== 'sales');
     hideForm(); $('notFound').hidden = true; say('');
     if (!scanning) stopCam(); else resumeScan();
     if (m === 'products') loadProducts();
-    if (m === 'purchase') refreshNextCode();
+    if (m === 'purchase') {
+      if (!$('pDate').value || pAuto) { $('pDate').value = todayStr(); pAuto = true; }
+      $('pdNote').hidden = ($('pDate').value === todayStr());
+      refreshNextCode();
+    }
+    if (m === 'report' && !$('rFrom').value) { $('rFrom').value = todayStr(); $('rTo').value = todayStr(); loadReport(); }
     if (m === 'sales') { if (!$('dayPick').value || pickerAuto) { $('dayPick').value = todayStr(); pickerAuto = true; } loadDay(); if (!nextCode) refreshNextCode(); }
     if (m === 'history') loadHistory();
     if (m === 'wanted') loadWanted();
@@ -440,6 +520,7 @@
     ev.preventDefault();
     const d = { action: 'purchase' };
     FIELDS.forEach(k => { d[k] = $('f_' + k).value.trim(); });
+    d.date = $('pDate').value;
     if (!d.barcode || !d.name || !d.sell_price) { say('Barcode, name and sell price/pc are required.', 'err'); return; }
     $('saveBtn').disabled = true;
     try {
@@ -449,6 +530,7 @@
       let msg = r.action === 'added' ? 'Added to main list: ' + d.name
         : r.action === 'supplier_changed' ? 'New supplier saved for ' + d.name + '. Previous entry' + (r.previous_supplier ? ' (' + r.previous_supplier + ')' : '') + ' moved to Product History.'
         : 'Updated: ' + d.name;
+      if (d.date && d.date !== todayStr()) msg += ' (dated ' + d.date + ')';
       hideForm(); busy = false;
       if (returnTo && returnTo === d.barcode) {
         returnTo = '';
@@ -458,6 +540,7 @@
     } catch (e) { say(e.message, 'err'); }
     $('saveBtn').disabled = false;
   });
+  $('pDate').addEventListener('change', () => { pAuto = ($('pDate').value === todayStr()); $('pdNote').hidden = pAuto; });
   $('cancelBtn').addEventListener('click', () => { hideForm(); say(''); returnTo = ''; busy = false; resumeScan(); fillManualBox(); });
 
   /* ---------- Main product list ---------- */
@@ -470,11 +553,28 @@
     renderProducts();
   }
   function renderProducts() {
-    const q = low($('mq').value).trim();
-    const list = products.filter(p => !q || low([p.barcode, p.name, p.net_weight, p.category, p.supplier, p.brand].join(' ')).includes(q)).sort(byName);
+    const q = low($('mq').value).trim(), by = $('mSort').value;
+    const list = products.filter(p => !q || low([p.barcode, p.name, p.net_weight, p.category, p.supplier, p.brand].join(' ')).includes(q));
     $('mCount').textContent = list.length + (q ? ' of ' + products.length : '') + ' products';
     const box = $('mList'); box.textContent = '';
     if (!list.length) { box.appendChild(el('p', products.length ? 'No matches.' : 'No products yet. Add some in Purchase.', 'hint')); return; }
+
+    if (by === 'category' || by === 'supplier') { // grouped under headings, A to Z, "none" last
+      const none = (by === 'category') ? 'No category' : 'No supplier', groups = new Map();
+      list.sort(byName).forEach(p => {
+        const label = String(p[by] || '').trim(), key = low(label);
+        const g = groups.get(key) || { label: label || none, items: [] };
+        g.items.push(p); groups.set(key, g);
+      });
+      [...groups.entries()].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b)).forEach(([, g]) => {
+        box.appendChild(el('div', g.label + ' (' + g.items.length + ')', 'ghead'));
+        g.items.forEach(p => box.appendChild(productItem(p)));
+      });
+      return;
+    }
+    if (by === 'recent') list.sort((a, b) => String(b.purchased || '').localeCompare(String(a.purchased || '')) || b.row - a.row);
+    else if (by === 'barcode') list.sort((a, b) => a.barcode.length - b.barcode.length || a.barcode.localeCompare(b.barcode, undefined, { numeric: true }));
+    else list.sort(byName);
     list.forEach(p => box.appendChild(productItem(p)));
   }
   function productItem(p) {
@@ -488,6 +588,7 @@
     cb.addEventListener('click', e => { e.stopPropagation(); copyText(String(p.barcode), cb); });
     line.append(meta, cb);
     it.append(top, line);
+    if ($('mSort').value === 'recent') it.append(el('div', p.purchased ? 'Purchased ' + fmtStamp(p.purchased) : 'No purchase date yet', 'meta'));
     const open = () => editProductItem(it, p);
     it.addEventListener('click', open);
     it.addEventListener('keydown', e => { if (e.target === it && e.key === 'Enter') open(); });
@@ -524,6 +625,8 @@
     acts.append(sv, cx); f.append(acts); it.append(f);
   }
   $('mq').addEventListener('input', () => { if (products) renderProducts(); });
+  $('mSort').value = store.get('mSort') || 'az';
+  $('mSort').addEventListener('change', () => { store.set('mSort', $('mSort').value); if (products) renderProducts(); });
 
   /* ---------- Sales today ---------- */
   async function addSale(barcode, qty, price) {
@@ -652,7 +755,9 @@
   $('dayPick').addEventListener('change', () => { pickerAuto = ($('dayPick').value === todayStr()); loadDay(); });
   // Left the app open overnight? Come back and the date jumps to the new today (unless you picked another day on purpose).
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && mode === 'sales' && pickerAuto && $('dayPick').value !== todayStr()) { $('dayPick').value = todayStr(); loadDay(); }
+    if (document.visibilityState !== 'visible') return;
+    if (mode === 'sales' && pickerAuto && $('dayPick').value !== todayStr()) { $('dayPick').value = todayStr(); loadDay(); }
+    if (mode === 'purchase' && pAuto && $('pDate').value !== todayStr()) { $('pDate').value = todayStr(); $('pdNote').hidden = true; }
   });
   function setView(v) {
     dayView = v;
@@ -686,8 +791,13 @@
       const it = el('div', undefined, 'item'), top = el('div', undefined, 'top');
       top.append(el('strong', p.name), el('span', fmt(p.sell_price) ? '₱' + fmt(p.sell_price) : ''));
       const grid = el('div', undefined, 'grid2'); grid.style.marginTop = '8px';
-      const price = stepBox('Price ₱', Number(p.sell_price) || 0, { min: 0, decimal: true });
-      const qty = stepBox('Quantity', 1, { min: 1 });
+      // The total is worked out on the phone as you tap or type: nothing is saved or sent until you press Add
+      const totalEl = el('div'); totalEl.style.cssText = 'text-align:right;font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px';
+      let price, qty;
+      const upd = () => { totalEl.textContent = 'Total ' + peso(price.get() * qty.get()); };
+      price = stepBox('Price ₱', Number(p.sell_price) || 0, { min: 0, decimal: true, onChange: upd });
+      qty = stepBox('Quantity', 1, { min: 1, onChange: upd });
+      upd();
       grid.append(price.wrap, qty.wrap);
       const acts = el('div', undefined, 'acts');
       const add = el('button', '+ Add to sale', 'mini go'); add.type = 'button';
@@ -700,12 +810,12 @@
       const cb = el('button', 'Copy barcode', 'mini'); cb.type = 'button';
       cb.onclick = () => { copyText(String(p.barcode), cb); say('Copied barcode ' + p.barcode, 'ok'); $('sq').value = ''; clearSalesResults(); };
       acts.append(add, cb);
-      it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), grid, acts);
+      it.append(top, el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.supplier, p.brand), 'meta'), grid, totalEl, acts);
       box.appendChild(it);
     });
   }
 
-  // A  [-] [ value ] [+]  control with a small label above it
+  // A  [-] [ value ] [+]  control with a small label above it. o.onChange runs on every change.
   function stepBox(label, value, o) {
     const wrap = el('div'), lab = el('div', label);
     lab.style.cssText = 'font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:3px';
@@ -718,9 +828,11 @@
       const n = (inp.value === '' || isNaN(Number(inp.value))) ? o.min : Math.max(o.min, Number(inp.value));
       return o.decimal ? Math.round(n * 100) / 100 : Math.floor(n);
     };
-    m.onclick = () => { inp.value = Math.max(o.min, Math.round((get() - 1) * 100) / 100); };
-    pl.onclick = () => { inp.value = Math.round((get() + 1) * 100) / 100; };
-    inp.addEventListener('change', () => { inp.value = get(); });
+    const changed = () => { if (o.onChange) o.onChange(); };
+    m.onclick = () => { inp.value = Math.max(o.min, Math.round((get() - 1) * 100) / 100); changed(); };
+    pl.onclick = () => { inp.value = Math.round((get() + 1) * 100) / 100; changed(); };
+    inp.addEventListener('input', changed);
+    inp.addEventListener('change', () => { inp.value = get(); changed(); });
     row.append(m, inp, pl); wrap.append(lab, row);
     return { wrap, get };
   }
@@ -786,7 +898,7 @@
     top.append(el('strong', p.supplier || 'No supplier'), el('span', tag, 'tag'));
     c.append(top,
       el('div', dash(fmt(p.purchase_price) ? 'Bought at ₱' + fmt(p.purchase_price) + '/pc' : 'No purchase price', fmt(p.sell_price) && 'Sell ₱' + fmt(p.sell_price) + '/pc', fmt(p.wholesale_price) && 'Wholesale ₱' + fmt(p.wholesale_price)), 'meta'),
-      el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.brand), 'meta'));
+      el('div', dash('Barcode ' + p.barcode, p.net_weight, p.category, p.brand, p.purchased && 'Purchased ' + fmtStamp(p.purchased)), 'meta'));
     return c;
   }
   $('hq').addEventListener('input', () => { if (histData) renderHistory(); });
@@ -893,6 +1005,129 @@
   $('wq').addEventListener('input', renderWanted);
   $('wSort').value = store.get('wSort') || 'new';
   $('wSort').addEventListener('change', () => { store.set('wSort', $('wSort').value); renderWanted(); });
+
+  /* ---------- Report ---------- */
+  let rep = null, repTop = 5, repBy = 'sales', repBlob = null;
+  const fmtDay = iso => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const rangeText = () => rep.from === rep.to ? fmtDay(rep.from) : fmtDay(rep.from) + ' – ' + fmtDay(rep.to);
+  const priceText = it => it.prices.map(x => peso(x.price) + ' × ' + x.qty).join(' + ');
+  const itemName = it => it.name + (it.size ? ' · ' + it.size : '');
+  function topItems() {
+    const cmp = repBy === 'sales' ? (a, b) => b.total - a.total : (a, b) => b.qty - a.qty || b.total - a.total;
+    return rep.products.slice().sort(cmp).slice(0, repTop);
+  }
+  function presetDates(kind) {
+    const t = todayStr(), d = new Date();
+    if (kind === 'week') { d.setDate(d.getDate() - 6); return [d.toLocaleDateString('en-CA'), t]; }
+    if (kind === 'month') return [new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA'), t];
+    return [t, t];
+  }
+  async function loadReport() {
+    const from = $('rFrom').value, to = $('rTo').value;
+    if (!from || !to) { say('Pick a start and an end date.', 'err'); return; }
+    $('rGo').disabled = true; say('');
+    try { rep = await api({ action: 'report', from: from, to: to }); $('rFrom').value = rep.from; $('rTo').value = rep.to; renderReport(); }
+    catch (e) { say(e.message, 'err'); }
+    $('rGo').disabled = false;
+  }
+  function renderReport() {
+    $('rOut').hidden = false; $('rImgBox').hidden = true;
+    $('rRange').textContent = rangeText();
+    $('rTotal').textContent = peso(rep.total);
+    $('rSub').textContent = rep.pcs + ' pcs · ' + rep.entries + ' entries · ' + rep.days + (rep.days === 1 ? ' day' : ' days') + ' with sales';
+    [['rTop5', repTop === 5], ['rTop10', repTop === 10], ['rBySales', repBy === 'sales'], ['rByQty', repBy === 'qty']].forEach(([id, on]) => $(id).setAttribute('aria-pressed', on));
+    const box = $('rList'); box.textContent = '';
+    const items = topItems();
+    if (!items.length) { box.appendChild(el('p', 'No sales in this range.', 'hint')); }
+    items.forEach((it, i) => {
+      const row = el('div', undefined, 'item'), top = el('div', undefined, 'top');
+      top.append(el('strong', (i + 1) + '. ' + itemName(it)), el('strong', peso(it.total)));
+      row.append(top, el('div', priceText(it), 'meta')); box.appendChild(row);
+    });
+    repBlob = null;
+    reportCanvas().toBlob(b => { repBlob = b; }, 'image/png'); // made ahead so Save can share straight away
+  }
+  function fitText(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+    return text + '…';
+  }
+  function reportCanvas() {
+    const items = topItems(), W = 1080, pad = 56, rowH = 128, F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const H = 560 + Math.max(1, items.length) * rowH + 80;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#17212b'; x.font = '700 54px ' + F; x.fillText('Sales report', pad, 110);
+    x.fillStyle = '#5d6b79'; x.font = '400 34px ' + F; x.fillText(rangeText(), pad, 165);
+    x.fillStyle = '#17212b'; x.font = '600 38px ' + F; x.fillText('Total recorded sales', pad, 270);
+    x.fillStyle = '#0c8a5f'; x.font = '800 100px ' + F; x.fillText(peso(rep.total), pad, 385);
+    x.fillStyle = '#5d6b79'; x.font = '400 32px ' + F;
+    x.fillText(rep.pcs + ' pcs · ' + rep.entries + ' entries · ' + rep.days + (rep.days === 1 ? ' day' : ' days') + ' with sales', pad, 440);
+    x.fillStyle = '#d9dfe5'; x.fillRect(pad, 478, W - 2 * pad, 3);
+    x.fillStyle = '#17212b'; x.font = '700 40px ' + F;
+    x.fillText('Top ' + items.length + ' products (by ' + (repBy === 'sales' ? 'sales' : 'quantity') + ')', pad, 540);
+    let y = 575;
+    if (!items.length) { x.fillStyle = '#5d6b79'; x.font = '400 34px ' + F; x.fillText('No sales in this range.', pad, y + 40); }
+    items.forEach((it, i) => {
+      const tot = peso(it.total);
+      x.font = '700 38px ' + F; const tw = x.measureText(tot).width;
+      x.fillStyle = '#17212b'; x.fillText(fitText(x, (i + 1) + '. ' + itemName(it), W - 2 * pad - tw - 30), pad, y + 40);
+      x.textAlign = 'right'; x.fillText(tot, W - pad, y + 40); x.textAlign = 'left';
+      x.fillStyle = '#5d6b79'; x.font = '400 32px ' + F; x.fillText(fitText(x, priceText(it), W - 2 * pad), pad, y + 90);
+      y += rowH;
+    });
+    x.fillStyle = '#98a6b4'; x.font = '400 26px ' + F; x.fillText('Made ' + new Date().toLocaleString(), pad, H - 30);
+    return c;
+  }
+  function reportText() {
+    const items = topItems();
+    const lines = ['Sales report', rangeText(), 'Total recorded sales: ' + peso(rep.total), rep.pcs + ' pcs · ' + rep.entries + ' entries', '',
+                   'Top ' + items.length + ' products (by ' + (repBy === 'sales' ? 'sales' : 'quantity') + ')'];
+    items.forEach((it, i) => lines.push((i + 1) + '. ' + itemName(it) + ' — ' + priceText(it) + ' = ' + peso(it.total)));
+    return lines.join('\n');
+  }
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    const [f, t] = presetDates(b.dataset.preset); $('rFrom').value = f; $('rTo').value = t; loadReport();
+  }));
+  $('rGo').addEventListener('click', loadReport);
+  $('rTop5').addEventListener('click', () => { repTop = 5; if (rep) renderReport(); });
+  $('rTop10').addEventListener('click', () => { repTop = 10; if (rep) renderReport(); });
+  $('rBySales').addEventListener('click', () => { repBy = 'sales'; if (rep) renderReport(); });
+  $('rByQty').addEventListener('click', () => { repBy = 'qty'; if (rep) renderReport(); });
+  $('rTxt').addEventListener('click', () => { if (rep) copyText(reportText(), $('rTxt')); });
+  $('rImg').addEventListener('click', async () => {
+    if (!rep) return;
+    if (!repBlob) { say('Still making the picture. Try again in a second.', 'info'); return; }
+    const file = new File([repBlob], 'sales-report.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Sales report' }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    $('rImgEl').src = URL.createObjectURL(repBlob); $('rImgBox').hidden = false;
+    $('rImgBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  /* ---------- Bluetooth / USB barcode scanner (acts like a keyboard) ---------- */
+  // A scanner "types" the digits very fast and presses Enter. Works in Sales and Purchase, even when no box is selected.
+  let hidBuf = '', hidStart = 0, hidLast = 0;
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const now = Date.now();
+    if (now - hidLast > 120) { hidBuf = ''; hidStart = now; }
+    hidLast = now;
+    if (e.key === 'Enter') {
+      const code = hidBuf; hidBuf = '';
+      const fast = code.length >= 3 && (now - hidStart) / code.length < 80;
+      if (!fast || (mode !== 'sales' && mode !== 'purchase')) return;
+      const t = e.target, typing = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (typing && !['sq', 'manualCode', 'f_barcode'].includes(t.id)) return; // typing in another box: not a scan
+      beep();
+      if (!typing) { e.preventDefault(); handleCode(code); }
+      return;
+    }
+    if (e.key && e.key.length === 1) hidBuf += e.key;
+  });
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
