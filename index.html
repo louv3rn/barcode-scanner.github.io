@@ -94,6 +94,10 @@
   .count { color: var(--muted); font-size: .88rem; margin: 8px 0 0; }
   details { margin-top: 22px; }
   summary { color: var(--muted); font-size: .9rem; }
+  input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+  #rList .top > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .jump { position: fixed; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; z-index: 20; }
+  .jump button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 1.1rem; box-shadow: 0 2px 8px rgba(0,0,0,.25); padding: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -283,6 +287,10 @@
     </div>
   </details>
 </main>
+<div class="jump" id="jump" hidden>
+  <button type="button" id="jumpUp" aria-label="Go to the top">▲</button>
+  <button type="button" id="jumpDown" aria-label="Go to the bottom">▼</button>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -420,6 +428,7 @@
     $('manualRow').hidden = (m !== 'purchase');
     ['products', 'sales', 'history', 'wanted', 'report'].forEach(k => { $(k + 'Panel').hidden = (k !== m); });
     $('purchaseHead').hidden = (m !== 'purchase');
+    $('jump').hidden = (m !== 'wanted');
     // In Sales the messages sit between the camera and the search box; elsewhere under the title
     if (m === 'sales') $('salesPanel').before($('msgBox')); else $('salesHead').after($('msgBox'));
     $('salesHead').hidden = (m !== 'sales');
@@ -1010,7 +1019,11 @@
   let rep = null, repTop = 5, repBy = 'sales', repBlob = null;
   const fmtDay = iso => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
   const rangeText = () => rep.from === rep.to ? fmtDay(rep.from) : fmtDay(rep.from) + ' – ' + fmtDay(rep.to);
-  const priceText = it => it.prices.map(x => peso(x.price) + ' × ' + x.qty).join(' + ');
+  const num = n => Number(n).toLocaleString();
+  const priceText = it => it.prices.map(x => peso(x.price) + ' × ' + num(x.qty)).join(' + ') + (it.qty === 1 ? ' entry' : ' entries');
+  // right-hand figure and the line underneath, depending on how the list is ranked
+  const rightText = it => repBy === 'sales' ? peso(it.total) : '× ' + num(it.qty);
+  const lineTwo = it => repBy === 'sales' ? priceText(it) : peso(it.total);
   const itemName = it => it.name + (it.size ? ' · ' + it.size : '');
   function topItems() {
     const cmp = repBy === 'sales' ? (a, b) => b.total - a.total : (a, b) => b.qty - a.qty || b.total - a.total;
@@ -1041,8 +1054,8 @@
     if (!items.length) { box.appendChild(el('p', 'No sales in this range.', 'hint')); }
     items.forEach((it, i) => {
       const row = el('div', undefined, 'item'), top = el('div', undefined, 'top');
-      top.append(el('strong', (i + 1) + '. ' + itemName(it)), el('strong', peso(it.total)));
-      row.append(top, el('div', priceText(it), 'meta')); box.appendChild(row);
+      top.append(el('strong', (i + 1) + '. ' + itemName(it)), el('strong', rightText(it)));
+      row.append(top, el('div', lineTwo(it), 'meta')); box.appendChild(row);
     });
     repBlob = null;
     reportCanvas().toBlob(b => { repBlob = b; }, 'image/png'); // made ahead so Save can share straight away
@@ -1070,11 +1083,11 @@
     let y = 575;
     if (!items.length) { x.fillStyle = '#5d6b79'; x.font = '400 34px ' + F; x.fillText('No sales in this range.', pad, y + 40); }
     items.forEach((it, i) => {
-      const tot = peso(it.total);
+      const tot = rightText(it);
       x.font = '700 38px ' + F; const tw = x.measureText(tot).width;
       x.fillStyle = '#17212b'; x.fillText(fitText(x, (i + 1) + '. ' + itemName(it), W - 2 * pad - tw - 30), pad, y + 40);
       x.textAlign = 'right'; x.fillText(tot, W - pad, y + 40); x.textAlign = 'left';
-      x.fillStyle = '#5d6b79'; x.font = '400 32px ' + F; x.fillText(fitText(x, priceText(it), W - 2 * pad), pad, y + 90);
+      x.fillStyle = '#5d6b79'; x.font = '400 32px ' + F; x.fillText(fitText(x, lineTwo(it), W - 2 * pad), pad, y + 90);
       y += rowH;
     });
     x.fillStyle = '#98a6b4'; x.font = '400 26px ' + F; x.fillText('Made ' + new Date().toLocaleString(), pad, H - 30);
@@ -1084,7 +1097,7 @@
     const items = topItems();
     const lines = ['Sales report', rangeText(), 'Total recorded sales: ' + peso(rep.total), rep.pcs + ' pcs · ' + rep.entries + ' entries', '',
                    'Top ' + items.length + ' products (by ' + (repBy === 'sales' ? 'sales' : 'quantity') + ')'];
-    items.forEach((it, i) => lines.push((i + 1) + '. ' + itemName(it) + ' — ' + priceText(it) + ' = ' + peso(it.total)));
+    items.forEach((it, i) => lines.push((i + 1) + '. ' + itemName(it) + ' — ' + (repBy === 'sales' ? priceText(it) + ' = ' + peso(it.total) : rightText(it) + ' · ' + peso(it.total))));
     return lines.join('\n');
   }
   document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
@@ -1128,6 +1141,9 @@
     }
     if (e.key && e.key.length === 1) hidBuf += e.key;
   });
+
+  $('jumpUp').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  $('jumpDown').addEventListener('click', () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
 
   /* ---------- Wiring ---------- */
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
